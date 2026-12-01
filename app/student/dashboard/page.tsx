@@ -9,6 +9,7 @@ import { supabase, Profile } from '@/lib/supabase';
 import { hasProfileRole } from '@/lib/profileRoles';
 import { listStudentPrivateQuizzes, StudentPrivateQuizSummary } from '@/lib/studentQuizApi';
 import { listStudentCourseEnrollments } from '@/lib/studentEnrollment';
+import { ensureDemoCourse } from '@/lib/demoCourse';
 import {
   Video,
   Lightbulb,
@@ -139,6 +140,11 @@ export default function StudentDashboard() {
 
     setProfile(profileData);
     setUserName(profileData.first_name || 'Student');
+    try {
+      await ensureDemoCourse();
+    } catch (error) {
+      console.error('Unable to prepare the demonstration course:', error);
+    }
     await loadDashboardData(user.id, user.email);
     setLoading(false);
   };

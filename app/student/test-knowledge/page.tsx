@@ -1,6 +1,6 @@
 'use client';
 
-import { ChangeEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft, BookOpen, Check, CheckCircle2, ChevronDown, ChevronUp,
@@ -71,6 +71,7 @@ export default function TestKnowledge() {
   const [shortAnswers, setShortAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<StudentQuizResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const activeQuizIdRef = useRef<string | null>(null);
 
   const selectedCourse = useMemo(
     () => courses.find((course) => course.id === selectedCourseId) || null,
@@ -83,6 +84,7 @@ export default function TestKnowledge() {
     setOpeningQuiz(true);
     try {
       const quiz = await getStudentPrivateQuiz(quizId);
+      activeQuizIdRef.current = quiz.id;
       setActiveQuiz(quiz);
       setMcqAnswers(quiz.latestAttempt?.submittedAnswers.mcq || {});
       setShortAnswers(quiz.latestAttempt?.submittedAnswers.shortAnswer || {});
@@ -113,7 +115,9 @@ export default function TestKnowledge() {
       if (requestedCourseId && context.courses.some((course) => course.id === requestedCourseId)) {
         setSelectedCourseId(requestedCourseId);
       }
-      if (requestedQuizId) await openQuiz(requestedQuizId, false);
+      if (requestedQuizId && activeQuizIdRef.current !== requestedQuizId) {
+        await openQuiz(requestedQuizId, false);
+      }
     } catch (error) {
       console.error('Unable to load private quiz workspace:', error);
       toast.error(error instanceof Error ? error.message : 'Unable to load private quizzes');
@@ -130,6 +134,7 @@ export default function TestKnowledge() {
   const goToView = (nextView: WorkspaceView) => {
     setView(nextView);
     if (nextView !== 'practice') {
+      activeQuizIdRef.current = null;
       setActiveQuiz(null);
       setResult(null);
       router.replace('/student/test-knowledge');
@@ -191,6 +196,7 @@ export default function TestKnowledge() {
         fixedAnswerKeyEnabled, fixedAnswerKey, additionalInstructions, pastedText,
         materialKeys: selectedMaterialKeys, files: uploadedFiles,
       });
+      activeQuizIdRef.current = quiz.id;
       setActiveQuiz(quiz); setResult(null); setMcqAnswers({}); setShortAnswers({});
       await refreshLibrary();
       setView('practice');
@@ -314,7 +320,7 @@ function StepThree({ mcqCount, setMcqCount, shortCount, setShortCount, fixedEnab
     <div className="grid gap-5 md:grid-cols-2"><NumberField label="Multiple-choice questions" value={mcqCount} max={30} setValue={setMcqCount} /><NumberField label="Short-answer questions" value={shortCount} max={20} setValue={setShortCount} /></div>
     <label className="flex items-start gap-3 rounded-xl border border-gray-200 p-4"><input type="checkbox" checked={fixedEnabled} onChange={(e) => setFixedEnabled(e.target.checked)} className="mt-1 h-4 w-4 accent-brand-maroon" /><span><span className="block font-semibold text-gray-900">Use a fixed MCQ answer pattern</span><span className="text-sm text-gray-500">Control which option letter is correct for each question.</span></span></label>
     {fixedEnabled && mcqCount > 0 && <div><p className="mb-3 text-sm font-semibold text-gray-800">Correct answer letters</p><div className="flex flex-wrap gap-3">{fixedKey.map((answer, index) => <label key={index} className="rounded-lg border border-gray-200 p-2 text-center"><span className="mb-1 block text-xs text-gray-500">Q{index + 1}</span><select value={answer} onChange={(e) => setFixedKey(fixedKey.map((value, itemIndex) => itemIndex === index ? e.target.value : value))} className="rounded border border-gray-300 px-2 py-1">{['A', 'B', 'C', 'D'].map((letter) => <option key={letter}>{letter}</option>)}</select></label>)}</div></div>}
-    <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">Instant percentage scoring applies to MCQs. Short answers include model answers for self-review.</p><PrimaryButton onClick={continueStep}>Continue to instructions</PrimaryButton>
+    <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">MCQs are checked against the answer key. Short answers are graded by AI with a score out of 10, a precise percentage, detailed feedback, an improved answer, and a reference answer.</p><PrimaryButton onClick={continueStep}>Continue to instructions</PrimaryButton>
   </div>;
 }
 
@@ -354,8 +360,25 @@ function PracticeQuiz({ quiz, result, mcqAnswers, setMcqAnswers, shortAnswers, s
     })}
     {quiz.quiz.short_answer.map((question, questionIndex) => {
       const shortResult = result?.shortAnswer.find((item) => item.questionIndex === questionIndex);
-      return <article key={`short-${questionIndex}`} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"><div className="flex gap-3"><span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white">S{questionIndex + 1}</span><h3 className="pt-1 font-semibold text-gray-900">{question.question}</h3></div><textarea disabled={Boolean(result)} value={shortAnswers[String(questionIndex)] || ''} onChange={(e) => setShortAnswers((current) => ({ ...current, [String(questionIndex)]: e.target.value }))} rows={5} placeholder="Write your answer..." className="mt-4 w-full rounded-lg border border-gray-300 p-3 disabled:bg-gray-50" />{shortResult && <div className="mt-4 rounded-lg bg-blue-50 p-4 text-sm text-blue-900"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">Gemini evaluation: {(shortResult.rating || 'not evaluated').replace('_', ' ')}</p>{shortResult.scorePercent !== null && shortResult.scorePercent !== undefined && <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800">{shortResult.scorePercent}%</span>}</div><p className="mt-2"><strong>Your answer:</strong> {shortResult.submitted || 'No answer provided'}</p>{shortResult.feedback && <p className="mt-2"><strong>Feedback:</strong> {shortResult.feedback}</p>}<p className="mt-2"><strong>Model answer:</strong> {shortResult.modelAnswer}</p></div>}</article>;
+      return <article key={`short-${questionIndex}`} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex gap-3"><span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white">S{questionIndex + 1}</span><h3 className="pt-1 font-semibold text-gray-900">{question.question}</h3></div>
+        <textarea disabled={Boolean(result)} value={shortAnswers[String(questionIndex)] || ''} onChange={(e) => setShortAnswers((current) => ({ ...current, [String(questionIndex)]: e.target.value }))} rows={5} placeholder="Write your answer..." className="mt-4 w-full rounded-lg border border-gray-300 p-3 disabled:bg-gray-50" />
+        {shortResult && <div className="mt-4 space-y-4 rounded-lg bg-blue-50 p-4 text-sm text-blue-950">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><p className="font-semibold">AI short-answer evaluation</p><p className="mt-0.5 text-xs capitalize text-blue-700">{(shortResult.rating || 'not evaluated').replaceAll('_', ' ')}</p></div>
+            {shortResult.scorePercent !== null && shortResult.scorePercent !== undefined && <div className="flex items-center gap-2"><span className="rounded-full bg-blue-700 px-3 py-1.5 text-sm font-bold text-white">{shortResult.scoreOutOf10 ?? Number((shortResult.scorePercent / 10).toFixed(1))}/10</span><span className="rounded-full bg-blue-100 px-3 py-1.5 text-sm font-bold text-blue-800">{shortResult.scorePercent}%</span></div>}
+          </div>
+          <div className="rounded-lg bg-white/80 p-3"><p className="font-semibold">Your answer</p><p className="mt-1 whitespace-pre-wrap">{shortResult.submitted || 'No answer provided'}</p></div>
+          {(shortResult.explanation || shortResult.feedback) && <div><p className="font-semibold">Why you received this grade</p><p className="mt-1">{shortResult.explanation || shortResult.feedback}</p></div>}
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-green-950"><p className="font-semibold">What was correct</p>{(shortResult.whatWasCorrect || []).length > 0 ? <ul className="mt-2 list-disc space-y-1 pl-5">{shortResult.whatWasCorrect?.map((point, index) => <li key={`correct-${index}`}>{point}</li>)}</ul> : <p className="mt-2 text-green-800">No correct points were identified.</p>}</div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950"><p className="font-semibold">What was missing or incorrect</p>{(shortResult.missingOrIncorrect || []).length > 0 ? <ul className="mt-2 list-disc space-y-1 pl-5">{shortResult.missingOrIncorrect?.map((point, index) => <li key={`missing-${index}`}>{point}</li>)}</ul> : <p className="mt-2 text-amber-800">Nothing significant was missing.</p>}</div>
+          </div>
+          {shortResult.suggestedImprovedAnswer && <div className="rounded-lg border border-blue-200 bg-white p-3"><p className="font-semibold">Suggested improved answer</p><p className="mt-1 whitespace-pre-wrap">{shortResult.suggestedImprovedAnswer}</p></div>}
+          <div className="rounded-lg border border-gray-200 bg-white p-3"><p className="font-semibold">Reference answer</p><p className="mt-1 whitespace-pre-wrap">{shortResult.modelAnswer}</p></div>
+        </div>}
+      </article>;
     })}</div>
-    {!result && <div className="sticky bottom-4 rounded-xl border border-gray-200 bg-white/95 p-4 shadow-lg backdrop-blur"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-gray-600">Answered {Object.keys(mcqAnswers).length} of {quiz.mcqCount} MCQs. Unanswered questions are scored as incorrect.</p><button disabled={submitting} onClick={submit} className="rounded-lg bg-brand-maroon px-6 py-3 font-semibold text-white hover:bg-brand-maroon-hover disabled:opacity-60">{submitting ? 'Submitting...' : 'Submit Attempt'}</button></div></div>}
+    {!result && <div className="sticky bottom-4 rounded-xl border border-gray-200 bg-white/95 p-4 shadow-lg backdrop-blur"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-gray-600">Answered {Object.keys(mcqAnswers).length} of {quiz.mcqCount} MCQs and {Object.values(shortAnswers).filter((answer) => answer.trim()).length} of {quiz.shortAnswerCount} short answers. Blank responses receive no credit.</p><button disabled={submitting} onClick={submit} className="rounded-lg bg-brand-maroon px-6 py-3 font-semibold text-white hover:bg-brand-maroon-hover disabled:opacity-60">{submitting ? 'Submitting...' : 'Submit Attempt'}</button></div></div>}
   </section>;
 }

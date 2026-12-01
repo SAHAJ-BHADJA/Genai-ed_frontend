@@ -87,8 +87,13 @@ export type StudentQuizResult = {
     submitted: string;
     modelAnswer: string;
     scorePercent?: number | null;
+    scoreOutOf10?: number | null;
     rating?: 'correct' | 'partially_correct' | 'incorrect' | 'not_evaluated';
+    explanation?: string;
     feedback?: string;
+    whatWasCorrect?: string[];
+    missingOrIncorrect?: string[];
+    suggestedImprovedAnswer?: string;
   }>;
 };
 

@@ -7,6 +7,7 @@ import EducatorLayout from '@/components/EducatorLayout';
 import CourseCard from '@/components/CourseCard';
 import LectureCard from '@/components/LectureCard';
 import { ClipboardCheck, FileText, GraduationCap, Plus, Bot, PencilLine, CircleHelp, X } from 'lucide-react';
+import { ensureDemoCourse } from '@/lib/demoCourse';
 
 type DashboardLecture = Lecture & {
   lecture_courses: Array<{
@@ -83,6 +84,12 @@ export default function EducatorDashboard() {
       }
 
       setProfile(profileData);
+
+      try {
+        await ensureDemoCourse();
+      } catch (error) {
+        console.error('Unable to prepare the demonstration course:', error);
+      }
 
       const { data: coursesData, error: coursesError } = await supabase
         .from('courses')

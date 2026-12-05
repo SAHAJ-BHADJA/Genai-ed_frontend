@@ -145,7 +145,7 @@ export default function CreateQuiz() {
   const [autofillingAssignment, setAutofillingAssignment] = useState(false);
 
   const [mcqCount, setMcqCount] = useState(5);
-  const [shortAnswerCount] = useState(0);
+  const [shortAnswerCount, setShortAnswerCount] = useState(0);
   const [useFixedAnswerKey, setUseFixedAnswerKey] = useState(false);
   const [answerKey, setAnswerKey] = useState<string[]>([]);
 
@@ -195,8 +195,15 @@ export default function CreateQuiz() {
   }, [selectedCourseIds, quizBatchId]);
 
   useEffect(() => {
+    if (mcqCount === 0 && useFixedAnswerKey) {
+      setUseFixedAnswerKey(false);
+      setAnswerKey([]);
+      return;
+    }
     if (useFixedAnswerKey) {
-      setAnswerKey(Array(mcqCount).fill('A'));
+      setAnswerKey((current) =>
+        Array.from({ length: mcqCount }, (_, index) => current[index] || 'A'),
+      );
     } else {
       setAnswerKey([]);
     }
@@ -316,6 +323,7 @@ export default function CreateQuiz() {
       setSelectedAutofillAssignmentId(null);
       setStudents([]);
       setMcqCount(5);
+      setShortAnswerCount(0);
       setUseFixedAnswerKey(false);
       setAnswerKey([]);
       setAdditionalInstructions('');
@@ -346,7 +354,8 @@ export default function CreateQuiz() {
     setCourseMode(batch.mode);
     setMaterialSourceMode(batch.material_source_mode || null);
     setSelectedAutofillAssignmentId(batch.autofill_assignment_id || null);
-    setMcqCount(batch.mcq_count || 5);
+    setMcqCount(batch.mcq_count ?? 5);
+    setShortAnswerCount(batch.short_answer_count ?? 0);
     setUseFixedAnswerKey(batch.fixed_mcq_answer_key_enabled || false);
     setAnswerKey(batch.fixed_mcq_answer_key || []);
     setAdditionalInstructions(batch.additional_instructions || '');
@@ -390,7 +399,12 @@ export default function CreateQuiz() {
     }
 
     await loadStudentFilesForBatch(batchId);
-    setQuizSettingsSaved(Boolean(batch.mcq_count || batch.time_limit_minutes || batch.due_at));
+    setQuizSettingsSaved(Boolean(
+      batch.mcq_count
+      || batch.short_answer_count
+      || batch.time_limit_minutes
+      || batch.due_at,
+    ));
     setPromptSaved(batch.additional_instructions !== null || ['generated', 'saved', 'published'].includes(batch.status));
     setExpandedStep(['generated', 'saved', 'published'].includes(batch.status) ? 7 : 1);
   };
@@ -788,7 +802,7 @@ export default function CreateQuiz() {
         return;
       }
 
-      await supabase
+      const { data: savedSettings, error: saveSettingsError } = await supabase
         .from('quiz_batches')
         .update({
           general_file_name: file.name,
@@ -797,7 +811,19 @@ export default function CreateQuiz() {
           general_file_mime: file.type,
           general_file_size_bytes: file.size,
         })
-        .eq('id', quizBatchId);
+        .eq('id', quizBatchId)
+        .select('mcq_count, short_answer_count')
+        .single();
+
+      if (saveSettingsError) {
+        throw saveSettingsError;
+      }
+      if (
+        Number(savedSettings?.mcq_count) !== mcqCount
+        || Number(savedSettings?.short_answer_count) !== shortAnswerCount
+      ) {
+        throw new Error('The saved question counts do not match the selected quiz settings.');
+      }
 
       setGeneralFile({
         course_student_id: null,
@@ -971,6 +997,14 @@ export default function CreateQuiz() {
     if (!quizBatchId) return;
     if (!quizName.trim()) {
       alert('Enter a quiz name before continuing.');
+      return;
+    }
+    if (mcqCount + shortAnswerCount === 0) {
+      alert('Add at least one multiple-choice or short-answer question.');
+      return;
+    }
+    if (mcqCount + shortAnswerCount > 30) {
+      alert('A quiz can contain at most 30 total questions.');
       return;
     }
 
@@ -1389,7 +1423,7 @@ export default function CreateQuiz() {
                       <Info className="w-5 h-5 text-gray-400" />
                     </div>
                     <p className="text-sm text-gray-600">
-                      Publish a timed MCQ quiz to student portals with one locked attempt, AI grading, and controlled grade release.
+                      Publish a timed MCQ and short-answer quiz to student portals with one locked attempt, AI grading, and controlled grade release.
                     </p>
                   </button>
                 </div>
@@ -1746,7 +1780,11 @@ export default function CreateQuiz() {
                       min="0"
                       max="30"
                       value={mcqCount}
-                      onChange={(e) => setMcqCount(Math.max(0, Math.min(30, parseInt(e.target.value) || 0)))}
+                      onChange={(e) => {
+                        const nextCount = Math.max(0, Math.min(30, parseInt(e.target.value) || 0));
+                        setMcqCount(nextCount);
+                        if (nextCount === 0) setUseFixedAnswerKey(false);
+                      }}
                       className="w-24 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-brand-maroon"
                     />
                     <span className="text-sm text-gray-600">Each question will have 4 options (A, B, C, D)</span>
@@ -1755,17 +1793,22 @@ export default function CreateQuiz() {
 
                 <div>
                   <label className="block font-medium text-gray-900 mb-2">
-                    Number of Short Answer Questions
+                    Number of Short Answer Questions (0-30)
                   </label>
                   <div className="flex items-center gap-4">
                     <input
                       type="number"
+                      min="0"
+                      max="30"
                       value={shortAnswerCount}
-                      disabled
-                      className="w-24 px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed"
+                      onChange={(e) => setShortAnswerCount(Math.max(0, Math.min(30, parseInt(e.target.value) || 0)))}
+                      className="w-24 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-brand-maroon"
                     />
-                    <span className="text-sm text-gray-500">Open-ended questions requiring written responses</span>
+                    <span className="text-sm text-gray-600">Open-ended questions requiring written responses</span>
                   </div>
+                  <p className="mt-2 text-sm text-gray-500">
+                    The combined MCQ and short-answer total can be up to 30 questions.
+                  </p>
                 </div>
 
                 {courseMode === 'online' && (
@@ -1839,11 +1882,12 @@ export default function CreateQuiz() {
                 )}
 
                 <div className="border-t border-gray-200 pt-6">
-                  <label className="flex items-start gap-3 cursor-pointer">
+                  <label className={`flex items-start gap-3 ${mcqCount > 0 ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
                     <input
                       type="checkbox"
                       checked={useFixedAnswerKey}
                       onChange={(e) => setUseFixedAnswerKey(e.target.checked)}
+                      disabled={mcqCount === 0}
                       className="mt-1 w-4 h-4 text-brand-maroon focus:ring-brand-maroon"
                     />
                     <div>
@@ -2118,7 +2162,7 @@ export default function CreateQuiz() {
                     <div className="flex justify-between">
                       <span className="text-gray-600">Questions per Quiz:</span>
                       <span className="text-gray-900 font-medium">
-                        {mcqCount} MCQ
+                        {mcqCount} MCQ • {shortAnswerCount} Short Answer
                       </span>
                     </div>
                     <div className="flex justify-between">

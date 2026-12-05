@@ -11,12 +11,14 @@ const FULLSCREEN_TOLERANCE_PX = 8;
 
 interface OnlineQuizQuestion {
   question_index: number;
+  question_type?: 'mcq' | 'short_answer';
   question: string;
   options: Record<string, string>;
   selected_option?: string | null;
   final_points_awarded?: number;
   final_feedback?: string | null;
   correct_option?: string | null;
+  reference_answer?: string | null;
 }
 
 interface OnlineQuizDetail {
@@ -57,6 +59,7 @@ interface OnlineQuizDetail {
 
 interface EducatorQuizReviewQuestion {
   question_index: number;
+  question_type?: 'mcq' | 'short_answer';
   question: string;
   options: Record<string, string>;
   ai_correct_option?: string | null;
@@ -511,6 +514,7 @@ export default function EmbeddedOnlineQuiz({
 
     const questions = previewAttempt.questions.map((question) => ({
       question_index: question.question_index,
+      question_type: question.question_type,
       question: question.question,
       options: question.options || {},
       selected_option: null,
@@ -666,14 +670,7 @@ export default function EmbeddedOnlineQuiz({
     }
   };
 
-  const saveAnswer = async (questionIndex: number, selectedOption: string) => {
-    if (!detail || !profile || !backendBase) return;
-    if (isQuizInProgress && !isEffectivelyFullscreen()) {
-      setNeedsFullscreenResume(true);
-      setIntegrityError('Return to fullscreen before answering this quiz.');
-      return;
-    }
-
+  const updateLocalAnswer = (questionIndex: number, selectedOption: string) => {
     setDetail((current) => {
       if (!current) return current;
       return {
@@ -685,23 +682,40 @@ export default function EmbeddedOnlineQuiz({
         ),
       };
     });
+  };
+
+  const persistAnswer = async (questionIndex: number, selectedOption: string) => {
+    if (!profile || !backendBase) return;
+
+    const response = await fetch(`${backendBase}/api/student/quiz/online/save-answer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        quizBatchId,
+        studentId: profile.id,
+        questionIndex,
+        selectedOption,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(await readResponseError(response));
+    }
+  };
+
+  const saveAnswer = async (questionIndex: number, selectedOption: string) => {
+    if (!detail || !profile || !backendBase) return;
+    if (isQuizInProgress && !isEffectivelyFullscreen()) {
+      setNeedsFullscreenResume(true);
+      setIntegrityError('Return to fullscreen before answering this quiz.');
+      return;
+    }
+
+    updateLocalAnswer(questionIndex, selectedOption);
 
     setSavingQuestionIndex(questionIndex);
     try {
-      const response = await fetch(`${backendBase}/api/student/quiz/online/save-answer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quizBatchId,
-          studentId: profile.id,
-          questionIndex,
-          selectedOption,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(await readResponseError(response));
-      }
+      await persistAnswer(questionIndex, selectedOption);
     } catch (error) {
       console.error('Error saving answer:', error);
       const message = error instanceof Error ? error.message : 'Unknown save error.';
@@ -722,6 +736,15 @@ export default function EmbeddedOnlineQuiz({
 
     setSubmitting(true);
     try {
+      const shortAnswers = (detail?.questions || []).filter(
+        (question) => question.question_type === 'short_answer',
+      );
+      await Promise.all(
+        shortAnswers.map((question) =>
+          persistAnswer(question.question_index, question.selected_option || ''),
+        ),
+      );
+
       const response = await fetch(`${backendBase}/api/student/quiz/online/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -937,25 +960,34 @@ export default function EmbeddedOnlineQuiz({
               <div className="mb-4 font-semibold text-gray-900">
                 {question.question_index + 1}. {question.question}
               </div>
-              <div className="space-y-3">
-                {Object.entries(question.options || {}).map(([optionKey, optionValue]) => (
-                  <label
-                    key={optionKey}
-                    className="flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-700"
-                  >
-                    <input
-                      type="radio"
-                      name={`preview-question-${question.question_index}`}
-                      disabled
-                      className="mt-1"
-                    />
-                    <div>
-                      <div className="font-medium text-gray-900">{optionKey}</div>
-                      <div>{optionValue}</div>
-                    </div>
-                  </label>
-                ))}
-              </div>
+              {question.question_type === 'short_answer' ? (
+                <textarea
+                  rows={5}
+                  disabled
+                  placeholder="Student written response"
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-500"
+                />
+              ) : (
+                <div className="space-y-3">
+                  {Object.entries(question.options || {}).map(([optionKey, optionValue]) => (
+                    <label
+                      key={optionKey}
+                      className="flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-700"
+                    >
+                      <input
+                        type="radio"
+                        name={`preview-question-${question.question_index}`}
+                        disabled
+                        className="mt-1"
+                      />
+                      <div>
+                        <div className="font-medium text-gray-900">{optionKey}</div>
+                        <div>{optionValue}</div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -991,31 +1023,49 @@ export default function EmbeddedOnlineQuiz({
               <div className="mb-4 font-semibold text-gray-900">
                 {question.question_index + 1}. {question.question}
               </div>
-              <div className="space-y-3">
-                {Object.entries(question.options || {}).map(([optionKey, optionValue]) => (
-                  <label
-                    key={optionKey}
-                    className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors ${
-                      question.selected_option === optionKey
-                        ? 'border-brand-maroon bg-red-50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={`question-${question.question_index}`}
-                      checked={question.selected_option === optionKey}
-                      onChange={() => saveAnswer(question.question_index, optionKey)}
-                      disabled={submitting || savingQuestionIndex !== null || needsFullscreenResume}
-                      className="mt-1"
-                    />
-                    <div>
-                      <div className="font-medium text-gray-900">{optionKey}</div>
-                      <div className="text-gray-700">{optionValue}</div>
-                    </div>
-                  </label>
-                ))}
-              </div>
+              {question.question_type === 'short_answer' ? (
+                <div>
+                  <textarea
+                    rows={7}
+                    maxLength={10000}
+                    value={question.selected_option || ''}
+                    onChange={(event) => updateLocalAnswer(question.question_index, event.target.value)}
+                    onBlur={(event) => void saveAnswer(question.question_index, event.target.value)}
+                    disabled={submitting || needsFullscreenResume}
+                    placeholder="Write your answer and explain your reasoning..."
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900 focus:border-brand-maroon focus:outline-none focus:ring-2 focus:ring-red-100 disabled:bg-gray-100"
+                  />
+                  <div className="mt-1 text-right text-xs text-gray-500">
+                    {(question.selected_option || '').length} / 10,000
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {Object.entries(question.options || {}).map(([optionKey, optionValue]) => (
+                    <label
+                      key={optionKey}
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors ${
+                        question.selected_option === optionKey
+                          ? 'border-brand-maroon bg-red-50'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name={`question-${question.question_index}`}
+                        checked={question.selected_option === optionKey}
+                        onChange={() => void saveAnswer(question.question_index, optionKey)}
+                        disabled={submitting || savingQuestionIndex !== null || needsFullscreenResume}
+                        className="mt-1"
+                      />
+                      <div>
+                        <div className="font-medium text-gray-900">{optionKey}</div>
+                        <div className="text-gray-700">{optionValue}</div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              )}
               {savingQuestionIndex === question.question_index && (
                 <div className="mt-3 text-sm text-gray-500">Saving answer...</div>
               )}
@@ -1056,10 +1106,13 @@ export default function EmbeddedOnlineQuiz({
                 {question.question_index + 1}. {question.question}
               </div>
               <div className="space-y-2 text-sm text-gray-700">
-                <p>Your answer: <span className="font-medium text-gray-900">{question.selected_option || 'No answer'}</span></p>
-                <p>AI graded answer: <span className="font-medium text-gray-900">{question.correct_option || 'N/A'}</span></p>
-                <p>Score: <span className="font-medium text-gray-900">{question.final_points_awarded ?? 0}</span></p>
-                {question.final_feedback && <p>Feedback: {question.final_feedback}</p>}
+                <p className="whitespace-pre-wrap">Your answer: <span className="font-medium text-gray-900">{question.selected_option || 'No answer'}</span></p>
+                <p className="whitespace-pre-wrap">
+                  {question.question_type === 'short_answer' ? 'Reference answer' : 'Correct option'}:{' '}
+                  <span className="font-medium text-gray-900">{question.reference_answer || question.correct_option || 'N/A'}</span>
+                </p>
+                <p>Score: <span className="font-medium text-gray-900">{question.final_points_awarded ?? 0} / 1</span></p>
+                {question.final_feedback && <p className="whitespace-pre-wrap">AI feedback: {question.final_feedback}</p>}
               </div>
             </div>
           ))}

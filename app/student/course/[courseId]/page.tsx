@@ -71,7 +71,8 @@ interface InClassQuizAnswer {
   question?: string;
   options?: string[] | Record<string, string>;
   correct?: string;
-  correct_answer: string;
+  correct_answer?: string;
+  answer?: string;
   explanation?: string;
 }
 
@@ -592,15 +593,19 @@ export default function StudentCourse() {
   };
 
   const getQuizQuestions = (quiz: InClassQuiz) => {
-    return quiz.quiz_content_json?.questions
-      || quiz.quiz_content_json?.mcq
-      || [];
+    if (quiz.quiz_content_json?.questions) return quiz.quiz_content_json.questions;
+    return [
+      ...(quiz.quiz_content_json?.mcq || []),
+      ...(quiz.quiz_content_json?.short_answer || []),
+    ];
   };
 
   const getQuizAnswers = (quiz: InClassQuiz) => {
-    return quiz.answers_content_json?.answers
-      || quiz.answers_content_json?.mcq
-      || [];
+    if (quiz.answers_content_json?.answers) return quiz.answers_content_json.answers;
+    return [
+      ...(quiz.answers_content_json?.mcq || []),
+      ...(quiz.answers_content_json?.short_answer || []),
+    ];
   };
 
   const normalizeOptions = (options?: string[] | Record<string, string>) => {
@@ -640,7 +645,7 @@ export default function StudentCourse() {
       <div class="prompt">${index + 1}. ${item.question}</div>
       ${(normalizeOptions(item.options).length > 0)
         ? `<ul>${normalizeOptions(item.options).map((option) => `<li>${option}</li>`).join('')}</ul>`
-        : '<p>No options provided.</p>'}
+        : '<p>Written response</p>'}
     </section>
   `).join('')}
 </body>
@@ -676,7 +681,7 @@ export default function StudentCourse() {
   <div class="meta">Answer Key | Material: ${quiz.student_file_name || 'Student material'}</div>
   ${answers.map((item, index) => `
     <section class="answer">
-      <div class="value">${index + 1}. Correct Answer: ${item.correct_answer || item.correct || 'N/A'}</div>
+      <div class="value">${index + 1}. ${item.answer ? 'Model Answer' : 'Correct Answer'}: ${item.answer || item.correct_answer || item.correct || 'N/A'}</div>
       <div class="explanation">${item.explanation || 'No explanation provided.'}</div>
     </section>
   `).join('')}

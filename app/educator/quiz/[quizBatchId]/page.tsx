@@ -11,6 +11,7 @@ const backendBase = getBackendBase();
 
 interface ReviewQuestion {
   question_index: number;
+  question_type?: 'mcq' | 'short_answer';
   question: string;
   options: Record<string, string>;
   selected_option: string | null;
@@ -402,16 +403,21 @@ export default function EducatorOnlineQuizPage() {
                       <div className="font-medium text-gray-900">
                         {question.question_index + 1}. {question.question}
                       </div>
-                      <div className="space-y-1 text-sm text-gray-700">
-                        {Object.entries(question.options || {}).map(([optionKey, optionValue]) => (
-                          <div key={optionKey}>
-                            <span className="font-medium">{optionKey}.</span> {optionValue}
-                          </div>
-                        ))}
-                      </div>
+                      {question.question_type !== 'short_answer' && (
+                        <div className="space-y-1 text-sm text-gray-700">
+                          {Object.entries(question.options || {}).map(([optionKey, optionValue]) => (
+                            <div key={optionKey}>
+                              <span className="font-medium">{optionKey}.</span> {optionValue}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
-                        <div>Student answer: <span className="font-medium text-gray-900">{question.selected_option || 'No answer'}</span></div>
-                        <div>AI graded answer: <span className="font-medium text-gray-900">{question.ai_correct_option || 'N/A'}</span></div>
+                        <div className="whitespace-pre-wrap">Student answer: <span className="font-medium text-gray-900">{question.selected_option || 'No answer'}</span></div>
+                        <div className="whitespace-pre-wrap">
+                          {question.question_type === 'short_answer' ? 'Reference answer' : 'AI graded answer'}:{' '}
+                          <span className="font-medium text-gray-900">{question.ai_correct_option || 'N/A'}</span>
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>

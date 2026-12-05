@@ -802,7 +802,7 @@ export default function CreateQuiz() {
         return;
       }
 
-      const { data: savedSettings, error: saveSettingsError } = await supabase
+      const { error: saveFileError } = await supabase
         .from('quiz_batches')
         .update({
           general_file_name: file.name,
@@ -811,18 +811,10 @@ export default function CreateQuiz() {
           general_file_mime: file.type,
           general_file_size_bytes: file.size,
         })
-        .eq('id', quizBatchId)
-        .select('mcq_count, short_answer_count')
-        .single();
+        .eq('id', quizBatchId);
 
-      if (saveSettingsError) {
-        throw saveSettingsError;
-      }
-      if (
-        Number(savedSettings?.mcq_count) !== mcqCount
-        || Number(savedSettings?.short_answer_count) !== shortAnswerCount
-      ) {
-        throw new Error('The saved question counts do not match the selected quiz settings.');
+      if (saveFileError) {
+        throw saveFileError;
       }
 
       setGeneralFile({
@@ -1027,7 +1019,7 @@ export default function CreateQuiz() {
 
     setSaving(true);
     try {
-      await supabase
+      const { data: savedSettings, error: saveSettingsError } = await supabase
         .from('quiz_batches')
         .update({
           quiz_name: quizName.trim(),
@@ -1044,7 +1036,19 @@ export default function CreateQuiz() {
               ? new Date(gradeReleaseAt).toISOString()
               : null,
         })
-        .eq('id', quizBatchId);
+        .eq('id', quizBatchId)
+        .select('mcq_count, short_answer_count')
+        .single();
+
+      if (saveSettingsError) {
+        throw saveSettingsError;
+      }
+      if (
+        Number(savedSettings?.mcq_count) !== mcqCount
+        || Number(savedSettings?.short_answer_count) !== shortAnswerCount
+      ) {
+        throw new Error('The saved question counts do not match the selected quiz settings.');
+      }
 
       setQuizBatch((current) => current
         ? {

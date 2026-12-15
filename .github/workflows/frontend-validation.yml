@@ -1,0 +1,32 @@
+name: Frontend validation
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: frontend-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_SUPABASE_URL: https://unit-test.invalid
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: unit-test-public-key
+      NEXT_PUBLIC_BACKEND_BASE_REMOTE: https://unit-test.invalid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/environment.test.cjs
+      - run: npm run typecheck -- --incremental false
+      - run: npm run lint
+      - run: npm run build

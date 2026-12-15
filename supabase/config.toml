@@ -1,0 +1,13 @@
+# Local development only. No hosted project linkage or production credentials.
+project_id = "cogitatis-local"
+
+[db]
+# Matches the existing project's recorded PostgreSQL major version.
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://localhost:3001/auth/callback"]

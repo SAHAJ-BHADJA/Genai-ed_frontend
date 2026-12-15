@@ -1,7 +1,15 @@
 import { createClient } from '@supabase/supabase-js';
+import { validateEnvironment } from './environment';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+validateEnvironment({
+  appEnv: process.env.NEXT_PUBLIC_APP_ENV,
+  supabaseUrl,
+  expectedProjectRef: process.env.NEXT_PUBLIC_EXPECTED_SUPABASE_PROJECT_REF,
+  productionProjectRef: process.env.NEXT_PUBLIC_PRODUCTION_SUPABASE_PROJECT_REF,
+});
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error(

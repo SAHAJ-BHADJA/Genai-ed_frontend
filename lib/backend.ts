@@ -1,5 +1,4 @@
 const DEFAULT_LOCAL_BACKEND_BASE = 'http://127.0.0.1:8000';
-const DEFAULT_REMOTE_BACKEND_BASE = 'https://backend-genai-ed.onrender.com';
 
 function isLocalHostname(hostname: string) {
   return hostname === 'localhost' || hostname === '127.0.0.1';
@@ -29,10 +28,10 @@ export function getBackendBase() {
       return remoteOverride;
     }
 
-    return DEFAULT_REMOTE_BACKEND_BASE;
+    throw new Error('Set NEXT_PUBLIC_BACKEND_BASE_REMOTE to this environment\'s backend URL.');
   }
 
-  return process.env.NODE_ENV === 'development'
-    ? localOverride || DEFAULT_LOCAL_BACKEND_BASE
-    : remoteOverride || DEFAULT_REMOTE_BACKEND_BASE;
+  if (process.env.NODE_ENV === 'development') return localOverride || DEFAULT_LOCAL_BACKEND_BASE;
+  if (remoteOverride && !isLocalBackendBase(remoteOverride)) return remoteOverride;
+  throw new Error('Set NEXT_PUBLIC_BACKEND_BASE_REMOTE to this environment\'s backend URL.');
 }

@@ -1,5 +1,6 @@
 name: Mirror to genai4usc frontend
 
+# Development path: personal develop -> company develop -> cogitatis-dev on Vercel.
 on:
   push:
     branches: [develop, main]

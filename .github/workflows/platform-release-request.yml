@@ -1,0 +1,38 @@
+name: Required platform release check
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: required-release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  release-gate:
+    name: release-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Reject untrusted or incomplete release requests
+        env:
+          TRUSTED: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'develop' }}
+        run: test "$TRUSTED" = true || { echo 'Only ready same-repository develop → main release PRs can request qualification.'; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: genai4usc-cloud/Backend_Genai-ed
+          ref: develop
+          path: QA
+          token: ${{ secrets.CROSS_REPO_ACTIONS_TOKEN || secrets.GENAI4USC_MIRROR_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - run: pip install 'httpx>=0.28,<1'
+      - name: Wait for the complete centrally coordinated release result
+        env:
+          RELEASE_ACTIONS_TOKEN: ${{ secrets.CROSS_REPO_ACTIONS_TOKEN || secrets.GENAI4USC_MIRROR_TOKEN || github.token }}
+          RELEASE_MERGE_TOKEN: ${{ github.token }}
+        run: python QA/platform-qa/scripts/request-release.py

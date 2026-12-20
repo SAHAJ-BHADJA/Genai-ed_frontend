@@ -472,7 +472,7 @@ export default function CreateLecture() {
   };
 
   const saveScriptToDatabase = async (scriptText: string) => {
-    if (!lectureId) return;
+    if (!lectureId) return false;
 
     try {
       const { error } = await supabase
@@ -481,8 +481,10 @@ export default function CreateLecture() {
         .eq('id', lectureId);
 
       if (error) throw error;
+      return true;
     } catch (error) {
       console.error('Error saving script:', error);
+      return false;
     }
   };
 
@@ -1046,9 +1048,11 @@ export default function CreateLecture() {
       setGeneratedScript(realScript);
       setScriptGenerated(true);
       toast.success('Script generated successfully!');
+      return realScript;
     } catch (error) {
       console.error('Error generating script:', error);
       toast.error('Failed to generate script');
+      return null;
     } finally {
       setIsGeneratingScript(false);
     }
@@ -1253,67 +1257,6 @@ SLIDE 1: Untitled Lecture
       console.error('Error polling jobs and artifacts:', error);
     }
   };
-  const checkExistingGeneration = async (): Promise<{ blocked: boolean; reason: string; jobs: any[] }> => {
-    if (!lectureId) return { blocked: false, reason: '', jobs: [] };
-
-    try {
-      const requiredJobs = contentStyles
-        .map(style => STYLE_TO_JOB[style])
-        .filter(Boolean);
-
-      if (requiredJobs.length === 0) {
-        return { blocked: false, reason: '', jobs: [] };
-      }
-
-      const { data: existingJobsData, error: jobsError } = await supabase
-        .from('lecture_jobs')
-        .select('*')
-        .eq('lecture_id', lectureId)
-        .in('job_type', requiredJobs);
-
-      if (jobsError) throw jobsError;
-
-      if (existingJobsData && existingJobsData.length > 0) {
-        const activeJobs = existingJobsData.filter(job => job.status === 'queued' || job.status === 'running');
-        const failedJobs = existingJobsData.filter(job => job.status === 'failed');
-        if (failedJobs.length > 0 && activeJobs.length === 0) {
-          return { blocked: false, reason: '', jobs: existingJobsData };
-        }
-        const jobTypes = existingJobsData.map(j => j.job_type).join(', ');
-        return {
-          blocked: true,
-          reason: `Generation already exists for this lecture (${jobTypes}). Regenerating on the same lecture causes a duplicate-job error.`,
-          jobs: existingJobsData
-        };
-      }
-
-      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000).toISOString();
-      const { data: recentRuns, error: runsError } = await supabase
-        .from('lecture_generation_client_runs')
-        .select('*')
-        .eq('lecture_id', lectureId)
-        .eq('status', 'started')
-        .gte('created_at', twoMinutesAgo)
-        .order('created_at', { ascending: false })
-        .limit(1);
-
-      if (runsError) throw runsError;
-
-      if (recentRuns && recentRuns.length > 0) {
-        return {
-          blocked: true,
-          reason: 'Generation already in progress. Please wait for it to complete.',
-          jobs: []
-        };
-      }
-
-      return { blocked: false, reason: '', jobs: [] };
-    } catch (error) {
-      console.error('Error checking existing generation:', error);
-      return { blocked: false, reason: '', jobs: [] };
-    }
-  };
-
   const handleCloneAndRegenerate = async () => {
     if (!lectureId) return;
 
@@ -1432,7 +1375,7 @@ SLIDE 1: Untitled Lecture
     }
   };
 
-  const handleGenerateContent = async () => {
+  const handleGenerateContent = async (regenerate = false) => {
     console.log('handleGenerateContent clicked', { lectureId, isGenerating, gate: isStartingGenerationRef.current });
     if (!lectureId) {
       toast.error('No lecture draft found');
@@ -1443,13 +1386,13 @@ SLIDE 1: Untitled Lecture
     isStartingGenerationRef.current = true;
   
     try {
-      const checkResult = await checkExistingGeneration();
-  
-      if (checkResult.blocked) {
-        setGenerationBlocked(true);
-        setGenerationBlockReason(checkResult.reason);
-        setExistingJobs(checkResult.jobs);
-        return; // ok because finally will reset the ref
+      if (scriptSaveTimeoutRef.current) {
+        clearTimeout(scriptSaveTimeoutRef.current);
+        scriptSaveTimeoutRef.current = null;
+        if (!await saveScriptToDatabase(generatedScript)) {
+          toast.error('Unable to save your script. Please retry before generating.');
+          return;
+        }
       }
   
       setGenerationBlocked(false);
@@ -1495,12 +1438,14 @@ SLIDE 1: Untitled Lecture
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`,
-          }
+          },
+          body: JSON.stringify({ regenerate }),
         });
   
         if (!resp.ok) {
-          const errText = await resp.text();
-          throw new Error(`Backend error (${resp.status}): ${errText}`);
+          const errorPayload = await resp.json().catch(() => null) as { detail?: string } | null;
+          throw new Error(typeof errorPayload?.detail === 'string'
+            ? errorPayload.detail : `Unable to start generation (${resp.status}). Please retry.`);
         }
   
         const started = await resp.json();
@@ -1532,14 +1477,12 @@ SLIDE 1: Untitled Lecture
       } catch (innerError) {
         console.error('Error calling backend:', innerError);
   
-        toast.error('Backend call failed, but generation may have started. Monitoring DB...');
+        toast.error(innerError instanceof Error ? innerError.message : 'Unable to confirm generation. Please retry.');
   
         if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
   
-        await pollJobsAndArtifacts(lectureId, []);
-        pollingIntervalRef.current = setInterval(() => {
-          pollJobsAndArtifacts(lectureId, []);
-        }, 2000);
+        pollingIntervalRef.current = null;
+        setIsGenerating(false);
   
         if (clientRunId) {
           await supabase
@@ -1551,7 +1494,7 @@ SLIDE 1: Untitled Lecture
             .eq('id', clientRunId);
         }
   
-        return; // keep polling
+        return;
       }
     } catch (e) {
       console.error('handleGenerateContent outer error:', e);
@@ -1574,13 +1517,24 @@ SLIDE 1: Untitled Lecture
       scriptSaveTimeoutRef.current = null;
     }
 
-    await saveScriptToDatabase(generatedScript);
-
-    toast.info('Regenerating with changes...');
+    if (!await saveScriptToDatabase(generatedScript)) {
+      toast.error('Unable to save your script. Please retry before regenerating.');
+      return;
+    }
+    await handleGenerateContent(true);
   };
 
-  const handleRegenerateSlides = () => {
-    toast.info('Regenerating slides...');
+  const handleRegenerateSlides = async () => {
+    if (scriptMode === 'ai') {
+      if (scriptSaveTimeoutRef.current) {
+        clearTimeout(scriptSaveTimeoutRef.current);
+        scriptSaveTimeoutRef.current = null;
+      }
+      if (!await handleGenerateScript()) return;
+      await handleGenerateContent(true);
+    } else {
+      await handleRegenerateScript();
+    }
   };
 
   const handlePublishContent = async () => {
@@ -2336,7 +2290,7 @@ SLIDE 1: Untitled Lecture
                               Your lecture is configured and ready. Click the button below to start generating your AI-powered content.
                             </p>
                             <button
-                              onClick={handleGenerateContent}
+                              onClick={() => handleGenerateContent()}
                               disabled={isGenerating}
                               className="bg-brand-maroon hover:bg-brand-maroon-hover text-white font-bold py-4 px-12 rounded-lg transition-colors text-lg disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-3 mx-auto"
                             >
@@ -2557,6 +2511,7 @@ SLIDE 1: Untitled Lecture
                           <div className="mt-3 flex gap-3">
                             <button
                               onClick={handleRegenerateScript}
+                              disabled={isGenerating || isGeneratingScript}
                               className="bg-brand-yellow hover:bg-brand-yellow-hover text-black font-bold py-3 px-6 rounded-lg transition-colors flex items-center gap-2"
                             >
                               <Sparkles className="w-5 h-5" />
@@ -2577,6 +2532,7 @@ SLIDE 1: Untitled Lecture
                             <h4 className="font-semibold text-gray-900 mb-4">Edit Prompt & Regenerate</h4>
                             <button
                               onClick={handleRegenerateSlides}
+                              disabled={isGenerating || isGeneratingScript}
                               className="bg-brand-yellow hover:bg-brand-yellow-hover text-black font-bold py-3 px-6 rounded-lg transition-colors flex items-center gap-2"
                             >
                               <Sparkles className="w-5 h-5" />

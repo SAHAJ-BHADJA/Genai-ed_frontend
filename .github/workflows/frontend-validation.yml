@@ -20,10 +20,10 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: unit-test-public-key
       NEXT_PUBLIC_BACKEND_BASE_REMOTE: https://unit-test.invalid
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
       - run: npm ci
       - run: node --test tests/environment.test.cjs

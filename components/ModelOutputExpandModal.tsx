@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { X, Copy, Check, Maximize2 } from 'lucide-react';
 import Markdown from './Markdown';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 
 interface ModelOutputExpandModalProps {
   isOpen: boolean;
@@ -27,23 +28,7 @@ export function ModelOutputExpandModal({
 }: ModelOutputExpandModalProps) {
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      window.addEventListener('keydown', handleEsc);
-      document.body.style.overflow = 'hidden';
-    }
-
-    return () => {
-      window.removeEventListener('keydown', handleEsc);
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen, onClose]);
+  const previousFocus = useRef<HTMLElement | null>(null);
 
   const handleCopy = async () => {
     try {
@@ -55,28 +40,11 @@ export function ModelOutputExpandModal({
     }
   };
 
-  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) {
-      onClose();
-    }
-  };
-
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
-      onClick={handleBackdropClick}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-title"
-    >
-      <div
-        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border-t-4 bg-white shadow-2xl"
-        style={{ borderTopColor: modelAccent || '#a90000' }}
-      >
-        <div className="flex flex-shrink-0 items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4">
-          <div className="flex items-center gap-3">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent aria-describedby={undefined} onOpenAutoFocus={() => { previousFocus.current = document.activeElement as HTMLElement; }} onCloseAutoFocus={(event) => { event.preventDefault(); previousFocus.current?.focus(); }} className="flex max-h-[90dvh] w-[calc(100vw-1rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl border-t-4 bg-white p-0 shadow-2xl [&>button]:hidden" style={{ borderTopColor: modelAccent || '#a90000' }}>
+        <div className="flex flex-shrink-0 items-center justify-between border-b border-gray-200 bg-gray-50 gap-3 px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             {modelIcon ? (
               <span className="text-2xl">{modelIcon}</span>
             ) : modelAccent ? (
@@ -86,9 +54,9 @@ export function ModelOutputExpandModal({
               />
             ) : null}
             <div>
-              <h2 id="modal-title" className="font-semibold text-gray-900 text-lg">
+              <DialogTitle className="break-words font-semibold text-gray-900 text-base sm:text-lg">
                 {modelName}
-              </h2>
+              </DialogTitle>
               {(modelProvider || (latencyMs !== undefined && latencyMs > 0)) && (
                 <p className="mt-0.5 text-xs text-gray-600">
                   {[modelProvider, latencyMs !== undefined && latencyMs > 0 ? `${(latencyMs / 1000).toFixed(1)}s response time` : '']
@@ -98,10 +66,10 @@ export function ModelOutputExpandModal({
               )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               onClick={handleCopy}
-              className="p-2 hover:bg-gray-200 rounded-lg transition-colors"
+              className="flex h-11 w-11 items-center justify-center hover:bg-gray-200 rounded-lg transition-colors"
               title="Copy to clipboard"
               aria-label="Copy to clipboard"
             >
@@ -113,7 +81,7 @@ export function ModelOutputExpandModal({
             </button>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-gray-200 rounded-lg transition-colors"
+              className="flex h-11 w-11 items-center justify-center hover:bg-gray-200 rounded-lg transition-colors"
               aria-label="Close modal"
             >
               <X className="w-5 h-5 text-gray-600" />
@@ -121,7 +89,7 @@ export function ModelOutputExpandModal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-7 sm:px-10">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-10 sm:py-7">
           <div className="prose prose-sm mx-auto max-w-3xl [&_.markdown-content]:text-[15px] [&_.markdown-content]:leading-7">
             <Markdown value={content} />
           </div>
@@ -132,8 +100,8 @@ export function ModelOutputExpandModal({
             Copied to clipboard!
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

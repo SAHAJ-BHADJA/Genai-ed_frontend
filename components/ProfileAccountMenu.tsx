@@ -52,7 +52,7 @@ export default function ProfileAccountMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={10}
-        className="w-72 overflow-hidden rounded-2xl border-gray-200 bg-white p-0 text-gray-950 shadow-2xl"
+        className="w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border-gray-200 bg-white p-0 text-gray-950 shadow-2xl"
       >
         <div className="flex items-center gap-3 px-5 py-4">
           <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-brand-maroon text-sm font-bold text-white">

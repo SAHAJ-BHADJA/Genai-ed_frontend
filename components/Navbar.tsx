@@ -28,17 +28,17 @@ export default function Navbar() {
   return (
     <nav className="sticky top-0 z-50 bg-brand-maroon text-white shadow-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
-          <Link href="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
+        <div className="flex items-center justify-between h-16 sm:h-20">
+          <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-3 hover:opacity-90 transition-opacity">
             <div className="flex items-center justify-center w-12 h-12 bg-white rounded-full flex-shrink-0">
               <svg viewBox="0 0 100 100" className="w-9 h-9">
                 <circle cx="50" cy="50" r="45" fill="none" stroke="#990000" strokeWidth="3"/>
                 <text x="50" y="58" textAnchor="middle" fill="#990000" fontSize="32" fontWeight="bold">USC</text>
               </svg>
             </div>
-            <div className="hidden sm:flex flex-col">
-              <span className="text-base sm:text-lg font-bold leading-tight whitespace-nowrap">Cogitatis AI</span>
-              <span className="text-xs sm:text-sm text-brand-yellow leading-tight whitespace-nowrap">USC GenAI Learning Platform </span>
+            <div className="flex min-w-0 flex-col">
+              <span className="text-sm sm:text-lg font-bold leading-tight">Cogitatis AI</span>
+              <span className="hidden min-[400px]:block text-xs sm:text-sm text-brand-yellow leading-tight">USC GenAI Learning Platform </span>
             </div>
           </Link>
 
@@ -65,7 +65,9 @@ export default function Navbar() {
           <div className="md:hidden flex items-center gap-2">
             <ThemeToggle />
             <button
-              className="p-2 rounded-md hover:bg-brand-maroon-hover transition-colors"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="landing-mobile-menu"
+              className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-brand-maroon-hover transition-colors"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle menu"
             >
@@ -76,14 +78,14 @@ export default function Navbar() {
       </div>
 
       {mobileMenuOpen && (
-        <div className="md:hidden bg-brand-maroon-hover border-t border-brand-maroon">
+        <div id="landing-mobile-menu" className="md:hidden bg-brand-maroon-hover border-t border-brand-maroon">
           <div className="px-4 py-4 space-y-3">
             {navLinks.map((link) => (
               <Link
                 key={link.name}
                 href={link.href}
                 onClick={link.onClick}
-                className={`block px-4 py-2 rounded-md text-base font-medium transition-colors ${
+                className={`flex min-h-11 items-center px-4 py-2 rounded-md text-base font-medium transition-colors ${
                   pathname === link.href
                     ? 'bg-brand-yellow text-brand-maroon'
                     : 'text-white hover:bg-brand-maroon-hover'

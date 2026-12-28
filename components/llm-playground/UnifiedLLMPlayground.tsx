@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -31,6 +31,7 @@ import {
 import EducatorLayout from '@/components/EducatorLayout';
 import StudentLayout from '@/components/StudentLayout';
 import GenerationSettings from '@/components/GenerationSettings';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import Markdown from '@/components/Markdown';
 import { ModelOutputExpandModal } from '@/components/ModelOutputExpandModal';
 import { getBackendBase } from '@/lib/backend';
@@ -429,6 +430,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
   const [processing, setProcessing] = useState<'respond' | 'evaluate' | 'synthesize' | ''>('');
   const [error, setError] = useState('');
   const [modelsPanelCollapsed, setModelsPanelCollapsed] = useState(false);
+  const [compactPanel, setCompactPanel] = useState<'chat' | 'models' | 'tools'>('chat');
   const [toolsPanelCollapsed, setToolsPanelCollapsed] = useState(false);
   const [expandedOutput, setExpandedOutput] = useState<ModelOutput | null>(null);
 
@@ -776,6 +778,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
   }
 
   function startNewChat() {
+    setCompactPanel('chat');
     conversationLoadSequenceRef.current += 1;
     setActiveConversationId('');
     setDetail(null);
@@ -789,6 +792,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
   }
 
   async function loadConversation(conversationId: string) {
+    setCompactPanel('chat');
     const loadSequence = conversationLoadSequenceRef.current + 1;
     conversationLoadSequenceRef.current = loadSequence;
     setActiveConversationId(conversationId);
@@ -934,6 +938,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
     }
     setError('');
     setProcessing('evaluate');
+    setCompactPanel('chat');
     try {
       await streamRequest(
         `/conversations/${activeConversationId}/evaluate/stream`,
@@ -959,6 +964,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
     if (!activeConversationId || !selectedTargetRunId || processing) return;
     setError('');
     setProcessing('synthesize');
+    setCompactPanel('chat');
     try {
       await streamRequest(
         `/conversations/${activeConversationId}/synthesize/stream`,
@@ -1077,7 +1083,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
   }, [historyOpen]);
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void sendMessage();
     }
@@ -1095,30 +1101,24 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
     : conversations;
 
   const responsesFocused = modelsPanelCollapsed && toolsPanelCollapsed;
-  const workspaceGridColumns = modelsPanelCollapsed
-    ? toolsPanelCollapsed
-      ? 'xl:grid-cols-[64px_minmax(0,1fr)_64px]'
-      : 'xl:grid-cols-[64px_minmax(0,1fr)_300px] 2xl:grid-cols-[64px_minmax(0,1fr)_320px]'
-    : toolsPanelCollapsed
-      ? 'xl:grid-cols-[240px_minmax(0,1fr)_64px] 2xl:grid-cols-[260px_minmax(0,1fr)_64px]'
-      : 'xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:grid-cols-[260px_minmax(0,1fr)_320px]';
+
 
   const body = (
-    <div className="-m-8 min-h-[calc(100vh-5rem)] bg-[#f4f5f7] p-5 lg:p-7">
+    <div className="llm-workspace w-full min-w-0" data-compact-panel={compactPanel}>
       <section className="mx-auto max-w-[1680px] overflow-hidden rounded-[26px] border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
-        <header className="flex flex-col gap-4 bg-gradient-to-r from-[#850000] via-[#a90000] to-[#850000] px-6 py-5 text-white md:flex-row md:items-center md:justify-between">
+        <header className="flex min-w-0 flex-col gap-4 bg-gradient-to-r from-[#850000] via-[#a90000] to-[#850000] px-4 py-4 sm:px-6 sm:py-5 text-white md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex items-center gap-3">
               <div className="rounded-xl bg-white/12 p-2.5 ring-1 ring-white/20">
                 <BrainCircuit className="h-6 w-6" />
               </div>
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight">LLM Playground</h1>
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">LLM Playground</h1>
                 <p className="mt-0.5 text-sm text-white/75">{responseModeLabel}</p>
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 rounded-full bg-black/15 px-4 py-2 text-xs font-medium text-white/85 ring-1 ring-white/15">
+          <div className="flex w-fit max-w-full items-center gap-2 rounded-full bg-black/15 px-4 py-2 text-xs font-medium text-white/85 ring-1 ring-white/15">
             <History className="h-4 w-4" />
             One continuous, saved conversation
           </div>
@@ -1131,24 +1131,29 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
           </div>
         )}
 
-        <div
-          className={`grid min-h-[720px] grid-cols-1 transition-[grid-template-columns] duration-300 ease-out ${workspaceGridColumns}`}
-        >
-          <aside className="relative border-b border-slate-200 bg-slate-50/80 xl:border-b-0 xl:border-r">
+        <nav aria-label="Playground panels" className="llm-compact-controls gap-2 border-b border-slate-200 bg-slate-50 p-2">
+          {(['chat', 'models', 'tools'] as const).map((panel) => (
+            <button key={panel} type="button" aria-pressed={compactPanel === panel} onClick={() => setCompactPanel(panel)} className={`min-h-11 min-w-0 flex-1 rounded-xl px-2 py-2 text-sm font-semibold transition ${compactPanel === panel ? 'bg-white text-[#a90000] shadow-sm ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white'}`}>
+              {panel === 'chat' ? 'Chat' : panel === 'models' ? `Models (${selectedResponseModels.length})` : 'Tools'}
+            </button>
+          ))}
+        </nav>
+        <div className="llm-workspace-grid" style={{ '--model-panel-width': modelsPanelCollapsed ? '64px' : '240px', '--tools-panel-width': toolsPanelCollapsed ? '64px' : '300px' } as CSSProperties}>
+          <aside aria-label="Response models and history" data-collapsed={modelsPanelCollapsed} className="llm-model-panel relative min-w-0 border-slate-200 bg-slate-50/80">
             {!modelsPanelCollapsed && (
               <button
                 type="button"
                 onClick={() => setModelsPanelCollapsed(true)}
                 title="Hide panel"
                 aria-label="Hide response models panel"
-                className="absolute -right-3 top-5 z-20 hidden h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-md transition hover:border-[#a90000] hover:text-[#a90000] xl:flex"
+                className="absolute -right-3 top-5 llm-wide-only z-20 h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-md transition hover:border-[#a90000] hover:text-[#a90000]"
               >
                 <PanelLeftClose className="h-3.5 w-3.5" />
               </button>
             )}
 
             {modelsPanelCollapsed && (
-              <div className="hidden h-full min-h-[720px] flex-col items-center gap-3 py-4 xl:flex">
+              <div className="llm-panel-rail h-full flex-col items-center gap-3 py-4">
                 <button
                   type="button"
                   onClick={() => setModelsPanelCollapsed(false)}
@@ -1196,7 +1201,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
               </div>
             )}
 
-            <div className={`border-b border-slate-200 p-4 ${modelsPanelCollapsed ? 'xl:hidden' : ''}`}>
+            <div className="llm-panel-content border-b border-slate-200 p-4">
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -1212,6 +1217,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                   onClick={() => void deleteConversation()}
                   disabled={!activeConversationId || Boolean(deletingConversationId) || Boolean(processing)}
                   title="Delete conversation"
+                  aria-label="Delete conversation"
                   className="flex w-12 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-40"
                 >
                   {deletingConversationId === activeConversationId ? (
@@ -1237,6 +1243,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                 <button
                   type="button"
                   onClick={() => setHistoryOpen((current) => !current)}
+                  aria-label="Select saved conversation"
                   aria-haspopup="listbox"
                   aria-expanded={historyOpen}
                   className="flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-sm outline-none transition hover:border-slate-300 focus:border-[#a90000] focus:ring-2 focus:ring-red-100"
@@ -1332,7 +1339,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                                 disabled={Boolean(deletingConversationId) || Boolean(processing)}
                                 title={`Delete ${conversation.title}`}
                                 aria-label={`Delete ${conversation.title}`}
-                                className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-300 opacity-0 transition hover:bg-red-100 hover:text-red-700 focus:opacity-100 disabled:opacity-50 group-hover:opacity-100"
+                                className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 opacity-100 sm:opacity-0 transition hover:bg-red-100 hover:text-red-700 focus:opacity-100 disabled:opacity-50 group-hover:opacity-100"
                               >
                                 {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                               </button>
@@ -1346,7 +1353,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
               </div>
             </div>
 
-            <div className={`p-3 ${modelsPanelCollapsed ? 'xl:hidden' : ''}`}>
+            <div className="llm-panel-content p-3">
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
                   <div>
@@ -1358,7 +1365,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                   </span>
                 </div>
 
-                <div className="model-picker-scroll max-h-[520px] overflow-y-auto px-2.5 py-3">
+                <div className="model-picker-scroll max-h-[min(32rem,60dvh)] overflow-y-auto px-2.5 py-3">
                   {modelGroups.map((group, groupIndex) => (
                     <section key={group.label} className={groupIndex === 0 ? '' : 'mt-4'}>
                       <h3 className="px-1.5 text-xs font-medium text-slate-400">{group.label}</h3>
@@ -1372,7 +1379,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                               onClick={() => toggleResponseModel(model.id)}
                               aria-pressed={selected}
                               title={`${selected ? 'Remove' : 'Select'} ${model.shortLabel}`}
-                              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition ${
+                              className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition ${
                                 selected
                                   ? 'bg-[#b50000] font-semibold text-white shadow-sm hover:bg-[#960000]'
                                   : 'font-medium text-slate-700 hover:bg-red-50 hover:text-[#850000]'
@@ -1398,7 +1405,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
             </div>
           </aside>
 
-          <main className="flex min-w-0 flex-col bg-white">
+          <div role="region" aria-label="Conversation" className="llm-chat-panel min-w-0 flex-col bg-white">
             <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-slate-900">
@@ -1424,14 +1431,14 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                   aria-pressed={responsesFocused}
                   title={responsesFocused ? 'Show panels' : 'Hide panels'}
                   aria-label={responsesFocused ? 'Show panels' : 'Hide panels'}
-                  className="hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#a90000] hover:text-[#a90000] xl:inline-flex"
+                  className="llm-wide-only h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#a90000] hover:text-[#a90000]"
                 >
                   {responsesFocused ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                 </button>
               </div>
             </div>
 
-            <div className="h-[620px] overflow-y-auto bg-[radial-gradient(circle_at_top,#f8fafc_0,white_42%)] px-3 py-6 sm:px-4 2xl:px-5">
+            <div className="llm-chat-timeline min-w-0 overflow-y-auto bg-[radial-gradient(circle_at_top,#f8fafc_0,white_42%)] px-3 py-6 sm:px-4 2xl:px-5">
               {loadingConversation ? (
                 <div className="flex h-full items-center justify-center text-slate-500">
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
@@ -1450,7 +1457,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                   </div>
                 </div>
               ) : (
-                <div className="space-y-8">
+                <div className="llm-response-container min-w-0 space-y-8">
                   {responseRuns.map((run, index) => {
                     const selected = run.id === selectedTargetRunId;
                     const attachedOperations = operationsByTarget[run.id] || [];
@@ -1465,9 +1472,9 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                         <button
                           type="button"
                           onClick={() => setSelectedTargetRunId(run.id)}
-                          className="ml-auto flex w-fit max-w-3xl items-start gap-3 text-left"
+                          className="ml-auto flex w-fit max-w-full sm:max-w-3xl min-w-0 items-start gap-3 text-left"
                         >
-                          <div className="rounded-2xl rounded-tr-sm bg-[#a90000] px-4 py-3 text-sm leading-6 text-white shadow-sm">
+                          <div className="min-w-0 break-words rounded-2xl rounded-tr-sm bg-[#a90000] px-4 py-3 text-sm leading-6 text-white shadow-sm">
                             {run.prompt}
                           </div>
                           <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ffcc00] text-xs font-bold text-slate-900">
@@ -1480,8 +1487,8 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                             outputs.length === 1
                               ? 'mx-auto max-w-3xl grid-cols-1'
                               : outputs.length === 2
-                                ? 'md:grid-cols-2'
-                                : 'lg:grid-cols-3'
+                                ? 'llm-output-grid-two'
+                                : 'llm-output-grid-three'
                           }`}
                         >
                           {outputs.map((output) => {
@@ -1517,7 +1524,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                                         onClick={() => setExpandedOutput(output)}
                                         title={`Expand ${model.shortLabel} response`}
                                         aria-label={`Expand ${model.shortLabel} response`}
-                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent bg-white/70 text-slate-400 transition hover:border-slate-200 hover:bg-white hover:text-[#a90000] focus:outline-none focus:ring-2 focus:ring-[#a90000]/25"
+                                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-transparent bg-white/70 text-slate-400 transition hover:border-slate-200 hover:bg-white hover:text-[#a90000] focus:outline-none focus:ring-2 focus:ring-[#a90000]/25"
                                       >
                                         <Maximize2 className="h-3.5 w-3.5" />
                                       </button>
@@ -1576,11 +1583,13 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                   onKeyDown={handleComposerKeyDown}
                   rows={2}
                   placeholder={`Ask ${selectedResponseModels.length === 1 ? modelDefinition(selectedResponseModels[0]).shortLabel : 'the selected models'} anything...`}
-                  className="max-h-40 min-h-[52px] flex-1 resize-none bg-transparent px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400"
+                  aria-label="Message to response models"
+                  className="min-w-0 w-full max-h-40 min-h-[52px] flex-1 resize-none bg-transparent px-3 py-2 text-base sm:text-sm text-slate-900 outline-none placeholder:text-slate-400"
                 />
                 <button
                   type="button"
                   onClick={() => void sendMessage()}
+                  aria-label="Send message"
                   disabled={!input.trim() || Boolean(processing)}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#a90000] text-white transition hover:bg-[#850000] disabled:bg-red-300"
                 >
@@ -1589,23 +1598,23 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
               </div>
               <p className="mt-2 text-center text-[11px] text-slate-400">Enter to send. Shift+Enter for a new line.</p>
             </div>
-          </main>
+          </div>
 
-          <aside className="relative border-t border-slate-200 bg-slate-50/70 xl:border-l xl:border-t-0">
+          <aside aria-label="Evaluation and synthesis tools" data-collapsed={toolsPanelCollapsed} className="llm-tools-panel relative min-w-0 border-slate-200 bg-slate-50/70">
             {!toolsPanelCollapsed && (
               <button
                 type="button"
                 onClick={() => setToolsPanelCollapsed(true)}
                 title="Hide panel"
                 aria-label="Hide evaluation tools panel"
-                className="absolute -left-3 top-5 z-20 hidden h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-md transition hover:border-[#a90000] hover:text-[#a90000] xl:flex"
+                className="absolute -left-3 top-5 llm-wide-only z-20 h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-md transition hover:border-[#a90000] hover:text-[#a90000]"
               >
                 <PanelRightClose className="h-3.5 w-3.5" />
               </button>
             )}
 
             {toolsPanelCollapsed && (
-              <div className="hidden h-full min-h-[720px] flex-col items-center gap-3 py-4 xl:flex">
+              <div className="llm-panel-rail h-full flex-col items-center gap-3 py-4">
                 <button
                   type="button"
                   onClick={() => setToolsPanelCollapsed(false)}
@@ -1646,7 +1655,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
               </div>
             )}
 
-            <div className={`border-b border-slate-200 p-4 ${toolsPanelCollapsed ? 'xl:hidden' : ''}`}>
+            <div className="llm-panel-content border-b border-slate-200 p-4">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-[#a90000]" />
                 <div>
@@ -1686,6 +1695,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
                         key={model.id}
                         type="button"
                         onClick={() => toggleJudgeModel(model.id)}
+                        aria-pressed={selected}
                         title={`${model.shortLabel} will act as a judge`}
                         className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                           selected ? 'border-[#a90000] bg-red-50 text-[#850000]' : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
@@ -1709,7 +1719,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
               </button>
             </div>
 
-            <div className={`border-b border-slate-200 p-4 ${toolsPanelCollapsed ? 'xl:hidden' : ''}`}>
+            <div className="llm-panel-content border-b border-slate-200 p-4">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-amber-600" />
                 <div>
@@ -1719,6 +1729,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
               </div>
               <label className="mt-4 block text-xs font-semibold text-slate-700">Orchestrator model</label>
               <select
+                aria-label="Orchestrator model"
                 value={orchestratorModelId}
                 onChange={(event) => setOrchestratorModelId(event.target.value)}
                 className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#a90000]"
@@ -1730,6 +1741,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
               <label className="mt-4 block text-xs font-semibold text-slate-700">Custom prompt</label>
               <textarea
                 value={synthesisPrompt}
+                aria-label="Synthesis custom prompt"
                 onChange={(event) => setSynthesisPrompt(event.target.value)}
                 rows={5}
                 className="mt-2 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-sm leading-5 outline-none focus:border-[#a90000]"
@@ -1745,7 +1757,7 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
               </button>
             </div>
 
-            <details className={`group p-4 ${toolsPanelCollapsed ? 'xl:hidden' : ''}`}>
+            <details className="llm-panel-content group p-4">
               <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-slate-800">
                 <span className="flex items-center gap-2"><Settings2 className="h-4 w-4" />Advanced Settings</span>
                 <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
@@ -1810,9 +1822,9 @@ export default function UnifiedLLMPlayground({ role }: { role: UserRole }) {
   }
 
   return role === 'educator' ? (
-    <EducatorLayout profile={profile}>{body}</EducatorLayout>
+    <EducatorLayout profile={profile} wide>{body}</EducatorLayout>
   ) : (
-    <StudentLayout profile={profile}>{body}</StudentLayout>
+    <StudentLayout profile={profile} wide>{body}</StudentLayout>
   );
 }
 
@@ -2276,7 +2288,7 @@ function MultiJudgeMatrix({ run }: { run: PlaygroundRun }) {
             </div>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto" role="region" aria-label="Scrollable multi-judge evaluation matrix" tabIndex={0}>
           <table className="w-full min-w-[820px] border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 text-slate-600">
@@ -2421,40 +2433,20 @@ function JudgeAssessmentModal({
   const judgeModel = modelDefinition(judgeModelId);
   const isSelfReview = targetModelId === judgeModelId;
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [onClose]);
+  const previousFocus = useRef<HTMLElement | null>(null);
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="judge-assessment-title"
-    >
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent aria-describedby={undefined} onOpenAutoFocus={() => { previousFocus.current = document.activeElement as HTMLElement; }} onCloseAutoFocus={(event) => { event.preventDefault(); previousFocus.current?.focus(); }} className="flex max-h-[90dvh] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl [&>button]:hidden">
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4 sm:px-6">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Selected judge score</p>
-            <h3 id="judge-assessment-title" className="mt-1 text-lg font-semibold text-slate-900">Evaluation details</h3>
+            <DialogTitle className="mt-1 text-lg font-semibold text-slate-900">Evaluation details</DialogTitle>
           </div>
           <button
             type="button"
             onClick={onClose}
-            autoFocus
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
             aria-label="Close evaluation details"
             title="Close"
           >
@@ -2462,7 +2454,7 @@ function JudgeAssessmentModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           <div className="grid items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr]">
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-amber-700">Response reviewed</p>
@@ -2525,8 +2517,8 @@ function JudgeAssessmentModal({
             Close
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

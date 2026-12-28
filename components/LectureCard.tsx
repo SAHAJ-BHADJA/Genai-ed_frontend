@@ -63,18 +63,21 @@ export default function LectureCard({
   return (
     <div
       onClick={onClick}
-      className="bg-card border border-border rounded-xl overflow-hidden hover:shadow-lg transition-all cursor-pointer group"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick(); } }}
+      className="min-w-0 bg-card border border-border rounded-xl overflow-hidden hover:shadow-lg transition-all cursor-pointer group"
     >
       <div className="bg-gradient-to-br from-brand-maroon to-brand-maroon-hover h-40 flex items-center justify-center text-6xl group-hover:scale-105 transition-transform">
         {randomEmoji}
       </div>
       <div className="p-4">
-        <div className="flex items-start justify-between mb-2">
-          <h3 className="font-bold text-foreground line-clamp-2 flex-1">{title}</h3>
+        <div className="flex items-start justify-between gap-2 mb-2">
+          <h3 className="min-w-0 break-words font-bold text-foreground line-clamp-2 flex-1">{title}</h3>
           {getStatusBadge()}
         </div>
         {(courseCode || instructorName) && (
-          <p className="text-sm text-muted-foreground">
+          <p className="break-words text-sm text-muted-foreground">
             {courseCode && <span>{courseCode}</span>}
             {courseCode && instructorName && <span> • </span>}
             {instructorName && <span>{instructorName}</span>}

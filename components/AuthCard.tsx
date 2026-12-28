@@ -105,13 +105,13 @@ export default function AuthCard({ role }: AuthCardProps) {
   const title = role === 'educator' ? 'Educator Portal' : 'Student Portal';
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 p-4">
-      <div className="w-full max-w-md">
+    <div className="auth-page flex min-h-[100dvh] flex-col justify-center bg-gradient-to-br from-gray-50 to-gray-100 px-4 py-6 sm:py-10">
+      <div className="mx-auto w-full max-w-md">
         <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
-          <div className="bg-brand-maroon text-white p-6 relative">
+          <div className="bg-brand-maroon text-white relative p-5 pr-16 sm:p-6 sm:pr-16">
             <button
               onClick={() => router.push('/')}
-              className="absolute top-4 right-4 p-2 hover:bg-white/10 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-white"
+              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center hover:bg-white/10 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-white"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
@@ -119,18 +119,18 @@ export default function AuthCard({ role }: AuthCardProps) {
 
             <div className="flex items-center gap-3">
               {role === 'educator' ? (
-                <GraduationCap className="w-8 h-8" />
+                <GraduationCap className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
               ) : (
-                <BookOpen className="w-8 h-8" />
+                <BookOpen className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
               )}
               <div>
-                <h2 className="text-2xl font-bold">{title}</h2>
+                <h2 className="text-xl font-bold sm:text-2xl">{title}</h2>
                 <p className="text-sm text-white/90">Sign in to continue</p>
               </div>
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="p-8">
+          <form onSubmit={handleSubmit} className="p-5 sm:p-8">
             <div className="space-y-6">
               {error && (
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
@@ -170,7 +170,7 @@ export default function AuthCard({ role }: AuthCardProps) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email"
-                    className="w-full pl-11 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent outline-none transition-all bg-[#f3f3f5]"
+                    className="min-w-0 w-full text-base pl-11 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent outline-none transition-all bg-[#f3f3f5]"
                     required
                     disabled={loading}
                   />
@@ -189,7 +189,7 @@ export default function AuthCard({ role }: AuthCardProps) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="w-full pl-11 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent outline-none transition-all bg-[#f3f3f5]"
+                    className="min-w-0 w-full text-base pl-11 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent outline-none transition-all bg-[#f3f3f5]"
                     required
                     disabled={loading}
                   />

@@ -2,19 +2,21 @@
 
 import { ReactNode, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Chrome as Home, ClipboardCheck, FileText, GraduationCap, Library, BookOpen, Bot, PenLine, ArrowLeftRight } from 'lucide-react';
+import { Chrome as Home, ClipboardCheck, FileText, GraduationCap, Library, BookOpen, Bot, PenLine } from 'lucide-react';
 import { supabase, Profile, Course } from '@/lib/supabase';
 import CollapsibleSidebar, { NavItem, NavSection, AddButtonItem } from './CollapsibleSidebar';
-import ProfileAccountMenu from './ProfileAccountMenu';
+import PortalHeader from './PortalHeader';
 
 interface EducatorLayoutProps {
   children: ReactNode;
+  wide?: boolean;
   profile?: Profile;
 }
 
-export default function EducatorLayout({ children, profile }: EducatorLayoutProps) {
+export default function EducatorLayout({ children, profile, wide = false }: EducatorLayoutProps) {
   const router = useRouter();
   const [courses, setCourses] = useState<Course[]>([]);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
     if (profile?.id) {
@@ -82,51 +84,18 @@ export default function EducatorLayout({ children, profile }: EducatorLayoutProp
   ];
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-gray-50">
-      <header className="max-w-full overflow-x-hidden bg-brand-maroon px-6 py-4 text-white shadow-lg">
-        <div className="mx-auto flex w-full min-w-0 max-w-screen-2xl items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center">
-              <span className="text-brand-maroon font-bold text-sm">USC</span>
-            </div>
-            <div>
-              <h1 className="text-xl font-bold">Cogitatis AI</h1>
-              <p className="text-sm text-white/80">USC GenAI Learning Platform</p>
-            </div>
-          </div>
- 
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => router.push('/student/dashboard')}
-              aria-label="Switch to student workspace"
-              title="Switch to student workspace"
-              className="flex items-center gap-3 rounded-lg bg-brand-yellow px-5 py-2 text-black transition-colors hover:bg-brand-yellow-hover"
-            >
-              <GraduationCap className="h-5 w-5" />
-              <span className="flex flex-col items-start leading-tight">
-                <span className="font-semibold">Educator Portal</span>
-                <span className="text-xs font-medium text-black/65">Switch portal</span>
-              </span>
-              <ArrowLeftRight className="h-4 w-4 text-black/65" aria-hidden="true" />
-            </button>
-            <ProfileAccountMenu
-              profile={profile}
-              fallbackName="Educator"
-              fallbackInitials="ED"
-              onSignOut={handleSignOut}
-            />
-          </div>
-        </div>
-      </header>
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-gray-50">
+      <PortalHeader wide={wide} role="educator" profile={profile} mobileNavOpen={mobileNavOpen} onOpenNavigation={() => setMobileNavOpen(true)} onSignOut={handleSignOut} />
 
-      <div className="mx-auto flex w-full min-w-0 max-w-screen-2xl overflow-x-hidden">
+      <div className={`mx-auto flex w-full min-w-0 overflow-x-hidden ${wide ? 'max-w-[1920px]' : 'max-w-screen-2xl'}`}>
         <CollapsibleSidebar
           sections={sections}
           variant="educator"
+          mobileOpen={mobileNavOpen}
+          onMobileOpenChange={setMobileNavOpen}
         />
 
-        <main className="min-w-0 max-w-full flex-1 overflow-x-hidden p-8 transition-all duration-300">{children}</main>
+        <main className="min-w-0 max-w-full flex-1 overflow-x-hidden p-4 transition-all duration-300 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

@@ -38,3 +38,6 @@ supabase/.temp/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Isolated responsive browser reports and screenshots
+/.responsive-results/

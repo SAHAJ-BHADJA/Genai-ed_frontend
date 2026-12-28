@@ -38,7 +38,7 @@ export function ThemeToggle() {
   return (
     <button
       onClick={toggleTheme}
-      className="p-2 rounded-lg bg-muted hover:bg-accent transition-colors"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-muted hover:bg-accent transition-colors"
       aria-label="Toggle theme"
     >
       {theme === 'light' ? (

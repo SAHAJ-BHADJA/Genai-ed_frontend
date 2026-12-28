@@ -318,3 +318,48 @@ html {
   background: #64748b;
   background-clip: padding-box;
 }
+
+/* Use the available workspace width, including a pinned portal sidebar, rather
+   than assuming that a desktop viewport always leaves room for three panels. */
+.llm-workspace {
+  container: playground / inline-size;
+  overflow-wrap: anywhere;
+}
+.llm-workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.llm-compact-controls { display: flex; }
+.llm-chat-panel { display: flex; }
+.llm-model-panel, .llm-tools-panel, .llm-panel-rail, .llm-wide-only { display: none; }
+.llm-workspace[data-compact-panel="models"] .llm-chat-panel,
+.llm-workspace[data-compact-panel="tools"] .llm-chat-panel { display: none; }
+.llm-workspace[data-compact-panel="models"] .llm-model-panel,
+.llm-workspace[data-compact-panel="tools"] .llm-tools-panel { display: block; }
+.llm-chat-timeline { height: clamp(12rem, calc(100dvh - 35rem), 40rem); overscroll-behavior-y: contain; }
+.llm-response-container { container: responses / inline-size; }
+.llm-output-grid-two, .llm-output-grid-three { grid-template-columns: minmax(0, 1fr); }
+@container responses (min-width: 560px) {
+  .llm-output-grid-two, .llm-output-grid-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container responses (min-width: 900px) {
+  .llm-output-grid-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container playground (min-width: 1200px) {
+  .llm-workspace-grid { grid-template-columns: var(--model-panel-width) minmax(0, 1fr) var(--tools-panel-width); }
+  .llm-compact-controls { display: none; }
+  .llm-workspace[data-compact-panel] .llm-chat-panel { display: flex; }
+  .llm-workspace[data-compact-panel] .llm-model-panel,
+  .llm-workspace[data-compact-panel] .llm-tools-panel { display: block; }
+  .llm-model-panel { border-right-width: 1px; }
+  .llm-tools-panel { border-left-width: 1px; }
+  .llm-wide-only { display: flex; }
+  [data-collapsed="true"] > .llm-panel-content { display: none; }
+  .llm-panel-rail { display: flex; }
+  .llm-chat-timeline { height: clamp(24rem, calc(100dvh - 23rem), 48rem); }
+}
+.auth-page input, .auth-page textarea, .auth-page select { font-size: 1rem; }
+@media (max-width: 639px) {
+  .llm-workspace input, .llm-workspace textarea, .llm-workspace select { font-size: 1rem; }
+  .llm-tools-panel button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .llm-workspace *, #mobile-portal-navigation { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

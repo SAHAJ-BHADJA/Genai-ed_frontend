@@ -22,15 +22,18 @@ export default function CourseCard({
   return (
     <div
       onClick={onClick}
-      className="bg-card border border-border rounded-xl p-6 hover:shadow-lg transition-all cursor-pointer group"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick(); } }}
+      className="min-w-0 bg-card border border-border rounded-xl p-6 hover:shadow-lg transition-all cursor-pointer group"
     >
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className="bg-brand-maroon p-3 rounded-xl group-hover:scale-110 transition-transform">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="shrink-0 bg-brand-maroon p-3 rounded-xl group-hover:scale-110 transition-transform">
             <GraduationCap className="w-6 h-6 text-white" />
           </div>
           <div>
-            <span className="inline-block bg-brand-yellow text-brand-maroon text-xs font-bold px-3 py-1 rounded-full">
+            <span className="max-w-full break-words inline-block bg-brand-yellow text-brand-maroon text-xs font-bold px-3 py-1 rounded-full">
               {code}
             </span>
           </div>
@@ -42,9 +45,9 @@ export default function CourseCard({
         )}
       </div>
 
-      <h3 className="text-lg font-bold text-foreground mb-2 line-clamp-2">{title}</h3>
+      <h3 className="break-words text-lg font-bold text-foreground mb-2 line-clamp-2">{title}</h3>
 
-      <div className="space-y-2 text-sm text-muted-foreground">
+      <div className="break-words space-y-2 text-sm text-muted-foreground">
         {instructorName && (
           <p>{instructorName}</p>
         )}

@@ -199,11 +199,11 @@ export default function EducatorDashboard() {
   return (
     <EducatorLayout profile={profile}>
       <div className="space-y-8">
-        <div className="bg-gradient-to-r from-brand-maroon to-brand-maroon-hover text-white p-8 rounded-2xl shadow-lg">
-          <div className="flex items-center justify-between">
+        <div className="bg-gradient-to-r from-brand-maroon to-brand-maroon-hover text-white p-5 sm:p-8 rounded-2xl shadow-lg">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <h1 className="text-3xl font-bold mb-2">Hi, {profile.first_name}!</h1>
-              <p className="text-white/90 text-lg">Welcome back to your USC Educator Workspace</p>
+              <h1 className="break-words text-2xl sm:text-3xl font-bold mb-2">Hi, {profile.first_name}!</h1>
+              <p className="text-white/90 text-base sm:text-lg">Welcome back to your USC Educator Workspace</p>
             </div>
             <button
               onClick={handleRefreshData}
@@ -223,7 +223,7 @@ export default function EducatorDashboard() {
 
         <div>
           <h2 className="text-xl font-semibold text-gray-800 mb-4">What would you like to do today?</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-6">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4 xl:gap-6">
             {featureCards.map((card) => {
               const Icon = card.icon;
 
@@ -239,9 +239,9 @@ export default function EducatorDashboard() {
                       router.push(card.path);
                     }
                   }}
-                  className="group cursor-pointer rounded-xl border border-gray-100 bg-white p-6 text-left shadow-md transition-all hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-brand-maroon"
+                  className="group cursor-pointer rounded-xl border min-w-0 border-gray-100 bg-white p-5 sm:p-6 text-left shadow-md transition-all hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-brand-maroon"
                 >
-                  <div className="mb-4 flex items-start justify-between gap-3">
+                  <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                     <div className={`${card.iconClassName} rounded-xl p-3`}>
                       <Icon className="h-6 w-6 text-white" />
                     </div>
@@ -271,7 +271,7 @@ export default function EducatorDashboard() {
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div className="flex items-center gap-3">
               <h2 className="text-xl font-semibold text-gray-800">My Courses</h2>
               <button
@@ -292,7 +292,7 @@ export default function EducatorDashboard() {
           </div>
 
           {courses.length === 0 ? (
-            <div className="bg-white p-12 rounded-xl border-2 border-dashed border-gray-300 text-center">
+            <div className="bg-white px-5 py-8 sm:p-12 rounded-xl border-2 border-dashed border-gray-300 text-center">
               <div className="max-w-sm mx-auto">
                 <div className="bg-gray-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Plus className="w-8 h-8 text-gray-400" />
@@ -325,7 +325,7 @@ export default function EducatorDashboard() {
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <h2 className="text-xl font-semibold text-gray-800">My Lectures</h2>
             <button
               onClick={() => router.push('/educator/lecture/new')}
@@ -336,7 +336,7 @@ export default function EducatorDashboard() {
           </div>
 
           {lectures.length === 0 ? (
-            <div className="bg-white p-12 rounded-xl border-2 border-dashed border-gray-300 text-center">
+            <div className="bg-white px-5 py-8 sm:p-12 rounded-xl border-2 border-dashed border-gray-300 text-center">
               <div className="max-w-sm mx-auto">
                 <div className="bg-gray-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Plus className="w-8 h-8 text-gray-400" />
@@ -373,8 +373,8 @@ export default function EducatorDashboard() {
           aria-modal="true"
           aria-labelledby="educator-tutorial-title"
         >
-          <div className="relative flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex flex-shrink-0 items-center justify-between border-b border-gray-200 px-5 py-4">
+          <div className="relative flex h-[min(52rem,90dvh)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex flex-shrink-0 items-start justify-between gap-3 border-b border-gray-200 px-5 py-4">
               <div>
                 <h3 id="educator-tutorial-title" className="text-lg font-bold text-gray-900">
                   {activeTutorial.title}
@@ -384,7 +384,7 @@ export default function EducatorDashboard() {
               <button
                 type="button"
                 onClick={() => setActiveTutorial(null)}
-                className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand-maroon"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand-maroon"
                 aria-label="Close tutorial"
               >
                 <X className="h-5 w-5" />

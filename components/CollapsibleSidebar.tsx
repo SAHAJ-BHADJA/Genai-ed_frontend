@@ -1,9 +1,16 @@
 'use client';
 
-import { ReactNode, useState, useEffect } from 'react';
+import { ReactNode, useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { LucideIcon, Pin, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from './ui/sheet';
 
 export interface NavItem {
   icon: LucideIcon;
@@ -12,231 +19,222 @@ export interface NavItem {
   badge?: number;
   comingSoon?: boolean;
 }
-
 export interface AddButtonItem {
   type: 'add-button';
   label: string;
   onClick: () => void;
   icon?: LucideIcon;
 }
-
 export type NavSectionItem = NavItem | AddButtonItem | ReactNode;
-
 export interface NavSection {
   title?: string;
   items: NavSectionItem[];
   collapsible?: boolean;
 }
-
 interface CollapsibleSidebarProps {
   sections: NavSection[];
   variant?: 'educator' | 'student';
+  mobileOpen?: boolean;
+  onMobileOpenChange?: (open: boolean) => void;
 }
 
 export default function CollapsibleSidebar({
   sections,
-  variant = 'educator'
+  variant = 'educator',
+  mobileOpen = false,
+  onMobileOpenChange,
 }: CollapsibleSidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const previousFocus = useRef<HTMLElement | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
-  const [expandedSections, setExpandedSections] = useState<Set<number>>(new Set([0]));
 
   useEffect(() => {
-    const saved = localStorage.getItem('sidebar-pinned');
-    if (saved === 'true') {
+    if (localStorage.getItem('sidebar-pinned') === 'true') {
       setIsPinned(true);
       setIsExpanded(true);
     }
   }, []);
+  useEffect(() => {
+    onMobileOpenChange?.(false);
+  }, [pathname, onMobileOpenChange]);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const close = () => {
+      if (media.matches) onMobileOpenChange?.(false);
+    };
+    media.addEventListener('change', close);
+    return () => media.removeEventListener('change', close);
+  }, [onMobileOpenChange]);
 
-  const handlePinToggle = () => {
-    const newPinned = !isPinned;
-    setIsPinned(newPinned);
-    localStorage.setItem('sidebar-pinned', String(newPinned));
-    if (newPinned) {
-      setIsExpanded(true);
-    }
+  const navigate = (path: string) => {
+    onMobileOpenChange?.(false);
+    router.push(path);
   };
-
-  const handleMouseEnter = () => {
-    if (!isPinned) {
-      setIsExpanded(true);
-    }
-  };
-
-  const handleMouseLeave = () => {
-    if (!isPinned) {
-      setIsExpanded(false);
-    }
-  };
-
-  const toggleSection = (index: number) => {
-    const newExpanded = new Set(expandedSections);
-    if (newExpanded.has(index)) {
-      newExpanded.delete(index);
-    } else {
-      newExpanded.add(index);
-    }
-    setExpandedSections(newExpanded);
-  };
-
-  const sidebarWidth = isExpanded ? 'w-64' : 'w-16';
+  const navigation = (expanded: boolean) => (
+    <div className="flex-1 overflow-y-auto py-4">
+      {sections.map((section, sectionIndex) => (
+        <div key={sectionIndex} className={sectionIndex > 0 ? 'mt-6' : ''}>
+          {section.title && expanded && (
+            <h2 className="mb-2 px-4 text-xs font-semibold uppercase tracking-wider text-gray-500">
+              {section.title}
+            </h2>
+          )}
+          <nav
+            aria-label={section.title || `${variant} navigation`}
+            className="space-y-1 px-2"
+          >
+            {section.items.map((item, index) => {
+              if (
+                typeof item === 'object' &&
+                item !== null &&
+                'icon' in item &&
+                'path' in item
+              ) {
+                const nav = item as NavItem;
+                const Icon = nav.icon;
+                return (
+                  <button
+                    key={nav.path}
+                    type="button"
+                    aria-label={nav.label}
+                    aria-current={pathname === nav.path ? 'page' : undefined}
+                    title={!expanded ? nav.label : undefined}
+                    onClick={() => navigate(nav.path)}
+                    className={cn(
+                      'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-maroon',
+                      !expanded && 'justify-center',
+                      pathname === nav.path
+                        ? 'bg-brand-maroon text-white shadow-sm'
+                        : nav.comingSoon
+                          ? 'border border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                          : 'text-gray-700 hover:bg-gray-100'
+                    )}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    {expanded && (
+                      <>
+                        <span className="min-w-0 flex-1 break-words text-sm font-medium">
+                          {nav.label}
+                        </span>
+                        {nav.comingSoon && (
+                          <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] text-amber-900">
+                            Soon
+                          </span>
+                        )}
+                        {Boolean(nav.badge && nav.badge > 0) && (
+                          <span className="rounded-full bg-brand-yellow px-2 py-0.5 text-xs text-black">
+                            {nav.badge}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </button>
+                );
+              }
+              if (
+                typeof item === 'object' &&
+                item !== null &&
+                'type' in item &&
+                item.type === 'add-button'
+              ) {
+                const add = item as AddButtonItem;
+                const Icon = add.icon || Plus;
+                return (
+                  <button
+                    key={`add-${index}`}
+                    type="button"
+                    aria-label={add.label}
+                    title={!expanded ? add.label : undefined}
+                    onClick={() => {
+                      onMobileOpenChange?.(false);
+                      add.onClick();
+                    }}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-2 py-2.5 text-sm font-medium text-gray-600 hover:border-brand-maroon hover:bg-red-50 hover:text-brand-maroon"
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    {expanded && add.label}
+                  </button>
+                );
+              }
+              return <div key={index}>{item as ReactNode}</div>;
+            })}
+          </nav>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
-    <aside
-      className={cn(
-        'relative flex shrink-0 flex-col bg-white transition-all duration-300 ease-in-out',
-        sidebarWidth,
-        'min-h-[calc(100vh-80px)]',
-        isExpanded ? 'shadow-lg border-r-0' : 'border-r border-gray-200'
-      )}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-    >
-      {/* Pin Button */}
-      <div className="absolute -right-3 top-6 z-10">
-        <button
-          onClick={handlePinToggle}
-          className={cn(
-            'w-7 h-7 rounded-full bg-white border-2 shadow-lg transition-all duration-200 transform hover:scale-110',
-            isPinned
-              ? 'border-brand-maroon text-brand-maroon bg-red-50'
-              : 'border-gray-300 text-gray-400 hover:border-brand-maroon hover:text-brand-maroon',
-            'flex items-center justify-center',
-            !isExpanded && 'opacity-0 pointer-events-none'
-          )}
-          title={isPinned ? 'Unpin sidebar' : 'Pin sidebar'}
+    <>
+      <aside
+        aria-label={`${variant} sidebar`}
+        className={cn(
+          'relative hidden min-h-[calc(100dvh-80px)] shrink-0 flex-col border-r border-gray-200 bg-white transition-[width] duration-200 lg:flex',
+          isExpanded ? 'w-64' : 'w-16'
+        )}
+        onMouseEnter={() => {
+          if (!isPinned) setIsExpanded(true);
+        }}
+        onMouseLeave={() => {
+          if (!isPinned) setIsExpanded(false);
+        }}
+        onFocus={() => setIsExpanded(true)}
+        onBlur={(event) => {
+          if (!isPinned && !event.currentTarget.contains(event.relatedTarget))
+            setIsExpanded(false);
+        }}
+      >
+        <div className="flex justify-center border-b border-gray-100 py-2">
+          <button
+            type="button"
+            aria-label={isPinned ? 'Unpin sidebar' : 'Pin sidebar'}
+            aria-pressed={isPinned}
+            onClick={() => {
+              const next = !isPinned;
+              setIsPinned(next);
+              setIsExpanded(next);
+              localStorage.setItem('sidebar-pinned', String(next));
+            }}
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-brand-maroon"
+          >
+            <Pin
+              className={cn(
+                'h-4 w-4',
+                isPinned && 'fill-current text-brand-maroon'
+              )}
+            />
+          </button>
+        </div>
+        {navigation(isExpanded)}
+      </aside>
+      <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
+        <SheetContent
+          onOpenAutoFocus={() => {
+            previousFocus.current = document.activeElement as HTMLElement;
+          }}
+          onCloseAutoFocus={(event) => {
+            if (previousFocus.current?.isConnected) {
+              event.preventDefault();
+              previousFocus.current.focus();
+            }
+          }}
+          id="mobile-portal-navigation"
+          side="left"
+          className="flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-0 p-0 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center"
         >
-          <Pin className={cn('w-3.5 h-3.5 transition-transform', isPinned && 'fill-current rotate-45')} />
-        </button>
-      </div>
-
-      {/* Main Navigation Sections */}
-      <div className="flex-1 overflow-y-auto py-4">
-        {sections.map((section, sectionIndex) => (
-          <div key={sectionIndex} className={sectionIndex > 0 ? 'mt-6' : ''}>
-            {section.title && isExpanded && (
-              <div className="px-4 mb-2 animate-in fade-in slide-in-from-left-2 duration-300">
-                <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider truncate">
-                  {section.title}
-                </h3>
-              </div>
-            )}
-
-            <nav className="space-y-1 px-2">
-              {section.items.map((item, itemIndex) => {
-                // Handle NavItem
-                if (typeof item === 'object' && item !== null && 'icon' in item && 'path' in item) {
-                  const navItem = item as NavItem;
-                  const Icon = navItem.icon;
-                  const isActive = pathname === navItem.path;
-                  const isComingSoon = navItem.comingSoon;
-
-                  return (
-                    <div key={navItem.path} className="relative group">
-                      <button
-                        onClick={() => router.push(navItem.path)}
-                        className={cn(
-                          'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 transform',
-                          isActive
-                            ? 'bg-gradient-to-r from-brand-maroon to-red-800 text-white shadow-md scale-[1.02]'
-                            : isComingSoon
-                              ? 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 hover:shadow-sm active:scale-[0.98]'
-                            : 'text-gray-700 hover:bg-gray-50 hover:shadow-sm active:scale-[0.98]',
-                          !isExpanded && 'justify-center'
-                        )}
-                      >
-                        <Icon className={cn(
-                          'w-5 h-5 flex-shrink-0',
-                          isActive && 'drop-shadow-sm',
-                          isComingSoon && !isActive && 'text-amber-700'
-                        )} />
-                        {isExpanded && (
-                          <>
-                            <span className="font-medium text-sm truncate flex-1 text-left">
-                              {navItem.label}
-                            </span>
-                            {isComingSoon && !isActive && (
-                              <span className="ml-auto px-2 py-0.5 bg-amber-200 text-amber-900 text-[10px] font-bold rounded-full flex-shrink-0">
-                                Soon
-                              </span>
-                            )}
-                            {navItem.badge && navItem.badge > 0 && (
-                              <span className="ml-auto px-2 py-0.5 bg-brand-yellow text-black text-xs font-bold rounded-full flex-shrink-0 shadow-sm animate-pulse">
-                                {navItem.badge}
-                              </span>
-                            )}
-                          </>
-                        )}
-                      </button>
-
-                      {/* Tooltip when collapsed */}
-                      {!isExpanded && (
-                        <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-3 py-2 bg-gray-900 text-white text-sm font-medium rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 delay-300 pointer-events-none whitespace-nowrap z-50 shadow-xl">
-                          {navItem.label}
-                          <div className="absolute right-full top-1/2 -translate-y-1/2 border-[6px] border-transparent border-r-gray-900" />
-                        </div>
-                      )}
-                    </div>
-                  );
-                }
-
-                // Handle AddButtonItem
-                if (typeof item === 'object' && item !== null && 'type' in item && item.type === 'add-button') {
-                  const addButton = item as AddButtonItem;
-                  const ButtonIcon = addButton.icon || Plus;
-
-                  return (
-                    <div key={`add-button-${itemIndex}`} className="relative group">
-                      {isExpanded ? (
-                        // Expanded: Show full button with text and dashed border
-                        <button
-                          onClick={addButton.onClick}
-                          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border-2 border-dashed border-gray-300 text-gray-600 hover:border-brand-maroon hover:text-brand-maroon hover:bg-red-50 transition-all duration-200 text-sm font-medium transform hover:scale-[1.02] active:scale-[0.98]"
-                        >
-                          <ButtonIcon className="w-4 h-4 font-bold" strokeWidth={2.5} />
-                          <span>{addButton.label}</span>
-                        </button>
-                      ) : (
-                        // Collapsed: Show compact circular "+" button
-                        <>
-                          <button
-                            onClick={addButton.onClick}
-                            className="w-full flex items-center justify-center px-3 py-2.5 transition-all duration-200"
-                          >
-                            <div className="w-9 h-9 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-600 hover:border-brand-maroon hover:text-brand-maroon hover:bg-red-50 transition-all duration-200 transform hover:scale-110 active:scale-95">
-                              <ButtonIcon className="w-5 h-5" strokeWidth={2.5} />
-                            </div>
-                          </button>
-
-                          {/* Tooltip when collapsed */}
-                          <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-3 py-2 bg-gray-900 text-white text-sm font-medium rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 delay-300 pointer-events-none whitespace-nowrap z-50 shadow-xl">
-                            {addButton.label}
-                            <div className="absolute right-full top-1/2 -translate-y-1/2 border-[6px] border-transparent border-r-gray-900" />
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  );
-                }
-
-                // Handle custom ReactNode (only if it's a valid React element)
-                if (typeof item === 'object' && item !== null && 'type' in item) {
-                  return (
-                    <div key={itemIndex}>
-                      {item as ReactNode}
-                    </div>
-                  );
-                }
-
-                return null;
-              })}
-            </nav>
-          </div>
-        ))}
-      </div>
-    </aside>
+          <SheetHeader className="border-b border-gray-200 px-4 py-6 pr-16 text-left">
+            <SheetTitle>
+              {variant === 'educator' ? 'Educator' : 'Student'} workspace
+            </SheetTitle>
+            <SheetDescription>
+              Navigate your courses and tools.
+            </SheetDescription>
+          </SheetHeader>
+          {navigation(true)}
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

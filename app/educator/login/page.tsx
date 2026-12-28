@@ -72,32 +72,32 @@ export default function EducatorLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 p-4">
-      <div className="w-full max-w-md">
+    <div className="auth-page flex min-h-[100dvh] flex-col justify-center bg-gradient-to-br from-gray-50 to-gray-100 px-4 py-6 sm:py-10">
+      <div className="mx-auto w-full max-w-md">
         <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
-          <div className="bg-brand-maroon text-white p-6 relative">
+          <div className="bg-brand-maroon text-white relative p-5 pr-16 sm:p-6 sm:pr-16">
             <button
               onClick={() => router.push('/')}
-              className="absolute top-4 right-4 p-2 hover:bg-white/10 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-white"
+              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center hover:bg-white/10 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-white"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div className="flex items-center gap-3">
-              <GraduationCap className="w-8 h-8" />
+              <GraduationCap className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
               <div>
-                <h2 className="text-2xl font-bold">Educator Portal</h2>
+                <h2 className="text-xl font-bold sm:text-2xl">Educator Portal</h2>
                 <p className="text-sm text-white/90">Access your teaching dashboard</p>
               </div>
             </div>
           </div>
 
-          <div className="p-8">
+          <div className="p-5 sm:p-8">
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'login' | 'signup')}>
-              <TabsList className="grid w-full grid-cols-2 mb-8">
-                <TabsTrigger className="text-gray-700 data-[state=active]:text-gray-950" value="login">Login</TabsTrigger>
-                <TabsTrigger className="text-gray-700 data-[state=active]:text-gray-950" value="signup">Sign up</TabsTrigger>
+              <TabsList className="grid h-auto w-full grid-cols-2 mb-8">
+                <TabsTrigger className="min-h-11 text-gray-700 data-[state=active]:text-gray-950" value="login">Login</TabsTrigger>
+                <TabsTrigger className="min-h-11 text-gray-700 data-[state=active]:text-gray-950" value="signup">Sign up</TabsTrigger>
               </TabsList>
 
               <TabsContent value="login">
@@ -139,7 +139,7 @@ export default function EducatorLoginPage() {
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
                         placeholder="Enter your email"
-                        className="w-full pl-11 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent outline-none transition-all bg-[#f3f3f5]"
+                        className="min-w-0 w-full text-base pl-11 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent outline-none transition-all bg-[#f3f3f5]"
                         required
                         disabled={loading}
                       />
@@ -158,7 +158,7 @@ export default function EducatorLoginPage() {
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
                         placeholder="Enter your password"
-                        className="w-full pl-11 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent outline-none transition-all bg-[#f3f3f5]"
+                        className="min-w-0 w-full text-base pl-11 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent outline-none transition-all bg-[#f3f3f5]"
                         required
                         disabled={loading}
                       />

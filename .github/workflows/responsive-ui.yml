@@ -1,0 +1,77 @@
+name: Responsive UI verification
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: responsive-ui-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  responsive-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit, firefox]
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_SUPABASE_URL: https://responsive.invalid
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: responsive-layout-public-key
+      NEXT_PUBLIC_BACKEND_BASE_LOCAL: http://127.0.0.1:18080
+      NEXT_PUBLIC_BACKEND_BASE_REMOTE: https://responsive.invalid
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install pinned browser tooling independently of private repositories
+        run: |
+          npm install --prefix "$RUNNER_TEMP/responsive-tools" --no-save --package-lock=false playwright@1.65.0
+          "$RUNNER_TEMP/responsive-tools/node_modules/.bin/playwright" install --with-deps "${{ matrix.browser }}"
+      - run: npm run typecheck -- --incremental false
+      - run: npm run build
+      - name: Start isolated production build with fake services
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3032 > .responsive-server.log 2>&1 &
+          echo "$!" > .responsive-server.pid
+          node - <<'JS'
+          (async () => {
+            for (let attempt=0; attempt<60; attempt++) {
+              try {
+                const response=await fetch('http://127.0.0.1:3032/api/version');
+                if (response.ok && (await response.json()).environment==='test') return;
+              } catch {}
+              await new Promise(resolve=>setTimeout(resolve,500));
+            }
+            process.exitCode=1;
+          })();
+          JS
+      - name: Verify layouts, auth handoff and full LLM UI flows
+        env:
+          RESPONSIVE_PLAYWRIGHT_MODULE: ${{ runner.temp }}/responsive-tools/node_modules/playwright
+        run: |
+          if [ "${{ matrix.browser }}" = chromium ]; then
+            npm run test:responsive -- --browser chromium
+          else
+            npm run test:responsive -- --browser "${{ matrix.browser }}" --quick
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: responsive-ui-${{ matrix.browser }}-${{ github.run_id }}
+          path: .responsive-results/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+      - name: Stop the isolated server
+        if: always()
+        run: |
+          if [ -f .responsive-server.pid ]; then kill "$(cat .responsive-server.pid)" || true; fi

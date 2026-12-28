@@ -22,19 +22,20 @@ export default function GenerationSettings({
   onSystemPromptChange,
 }: GenerationSettingsProps) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
           Temperature: {temperature.toFixed(1)}
         </label>
         <input
+          aria-label="Temperature"
           type="range"
           min="0"
           max="1"
           step="0.1"
           value={temperature}
           onChange={(e) => onTemperatureChange(parseFloat(e.target.value))}
-          className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-maroon"
+          className="w-full h-6 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-maroon"
         />
         <div className="flex justify-between text-xs text-gray-500 mt-1">
           <span>0.0 (Precise)</span>
@@ -47,13 +48,14 @@ export default function GenerationSettings({
           Max Tokens: {maxTokens}
         </label>
         <input
+          aria-label="Maximum tokens"
           type="range"
           min="256"
           max="4096"
           step="256"
           value={maxTokens}
           onChange={(e) => onMaxTokensChange(parseInt(e.target.value))}
-          className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-maroon"
+          className="w-full h-6 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-maroon"
         />
         <div className="flex justify-between text-xs text-gray-500 mt-1">
           <span>256</span>
@@ -62,7 +64,7 @@ export default function GenerationSettings({
       </div>
 
       <div>
-        <label className="flex items-center gap-2 cursor-pointer">
+        <label className="flex min-h-11 items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
             checked={includeSystemInstruction}
@@ -79,11 +81,12 @@ export default function GenerationSettings({
             System Prompt
           </label>
           <textarea
+            aria-label="System prompt"
             value={systemPrompt}
             onChange={(e) => onSystemPromptChange(e.target.value)}
             placeholder="Enter system instructions for the AI..."
             rows={4}
-            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent resize-none"
+            className="min-w-0 w-full px-3 py-2 text-base sm:text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-maroon focus:border-transparent resize-none"
           />
         </div>
       )}
